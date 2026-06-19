@@ -36,6 +36,7 @@ NZX_TICKERS = [
 
 
 def is_valid_ticker(sym):
+    """Check whether a ticker is recognized by yfinance (i.e. whether yahoo finance follows this ticker)."""
     buffer = io.StringIO()
 
     # Suppress yfinance's HTTP 404 spam
@@ -46,6 +47,7 @@ def is_valid_ticker(sym):
 
 
 def get_financial_data(stock):
+    """Pull the main financial fields used by the scoring models."""
 
     stockName = stock.info.get('shortName', 'Unknown')
     currPrice = stock.info.get("currentPrice", None)
@@ -64,6 +66,7 @@ def get_financial_data(stock):
 
 
 def run_analysis_one_stock(stock, treasury_10yr, AAA_bond_yield):
+    """Run all scoring models for a single stock."""
     ticker = stock.ticker
     datarow = [ticker]
 
@@ -109,6 +112,7 @@ def run_analysis_one_stock(stock, treasury_10yr, AAA_bond_yield):
 
 
 def print_to_csv(data):
+    """Write the current results to a dated CSV file."""
     filename = "nz_stocks_" + str(date.today()) + ".csv"
 
     # Writing to CSV
@@ -120,6 +124,7 @@ def print_to_csv(data):
 
 
 def evaluate_market():
+    """Run the analysis over the full NZX market."""
     data = [['Ticker', 'Name', 'Value Score']]
     treasury_10yr = float(input("Enter the 10yr Treasury Yield of the country you are searching in (Percentage Form): "))
     AAA_bond_yield = float(input("Enter the AAA Bond Yield of the country you are searching in (Percentage Form): "))
@@ -137,5 +142,6 @@ def evaluate_market():
         if i % 10 == 0 or (i == len(NZX_TICKERS)):
             print_to_csv(data)
 
+# Comment out the analysis of a single stock and un-comment the following line the run analysis over the entire market
 # evaluate_market()
 run_analysis_one_stock(yf.Ticker("FCG.NZ"), 0.0488, 0.0488)

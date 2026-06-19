@@ -1,0 +1,96 @@
+# Stocks Analysis Project
+
+A small Python project for screening stocks with a few value-investing models. The main workflow pulls market data from `yfinance`, runs several valuation checks, and writes results to a dated CSV file.
+
+## What it does
+
+- Loads a list of NZX tickers from `master.py`
+- Fetches live stock data with `yfinance`
+- Evaluates each stock using multiple valuation methods:
+  - Benjamin Graham
+  - Discounted cash flow
+  - Peter Lynch Investing Model
+  - Dividend discount model
+  - Two investing models that originated from YT:
+    - [InvestingPH Intrinsic Value Calculation](https://www.youtube.com/watch?v=eg7ipb-16Uo&list=PLefV4cLy6ox0eCFYCmEF09Wrupec_YMhH&index=13&t=468s)
+    - [InvestingWithTom]()
+- Exports results to `nz_stocks_<date>.csv`
+
+## Files
+
+- `master.py` - main orchestration script
+- `benjamin_graham.py` - Benjamin Graham style valuation check
+- `discounted_cashflow.py` - free cash flow based valuation
+- `dividend_discount.py` - dividend discount model
+- `peter_lynch.py` - Peter Lynch style valuation check
+- `investing_PH.py` - InvestingPH model
+- `investing_w_tom.py` - Investing with Tom model
+- `nz_stocks_*.csv` - generated output files
+- `us_company_tickers.json` - ticker reference data
+
+## Requirements
+
+- Python 3.10+ recommended
+- `yfinance`
+
+Install the dependency with:
+
+```bash
+pip install yfinance
+```
+
+## Usage
+
+The project is currently driven from `master.py`.
+
+### Run a single sample analysis
+
+`master.py` currently ends by running a sample analysis for `FCG.NZ`:
+
+```python
+run_analysis_one_stock(yf.Ticker("FCG.NZ"), 0.0488, 0.0488)
+```
+
+This is useful for quick testing while developing.
+
+### Run the full NZX scan
+
+To process the full ticker list:
+
+1. Uncomment `evaluate_market()` at the bottom of `master.py`
+2. Comment out or remove the sample `run_analysis_one_stock(...)` call
+3. Run the script
+
+When prompted, enter:
+
+- The 10-year Treasury yield for the market you are analysing
+- The AAA bond yield for the same market
+
+The script will write progress updates to the terminal and save results in batches of 10 stocks.
+
+## Output
+
+Each run writes a CSV file named like:
+
+```text
+nz_stocks_2026-06-20.csv
+```
+
+The file contains:
+
+- Ticker
+- Company name
+- Combined value score
+
+## Notes
+
+- The valuation rules are simplified scoring checks for my own personal use and entertainment, these are not professional
+indicators and should not be interpreted as financial advice
+- Some `yfinance` fields may be missing for certain tickers, so a stock may return a score of `0` if required data is unavailable.
+- The project is currently focused on NZX symbols, which are appended with `.NZ` in `master.py`. However, it can be 
+targeted towards the US market with some minor adjustments
+- The codebase is not perfect and is still in progress as of June 2026
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full text.

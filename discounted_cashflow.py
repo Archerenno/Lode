@@ -5,6 +5,7 @@ millnames = ['',' Thousand',' Million',' Billion',' Trillion']
 
 
 def get_stock_data(ticker_symbol):
+    """Fetch free cash flow, market cap, and cash balances for a ticker."""
     stock = yf.Ticker(ticker_symbol)
     
     cashflow_dict = stock.get_cashflow(as_dict=True, pretty=True)
@@ -19,6 +20,7 @@ def get_stock_data(ticker_symbol):
 
 
 def growth_10percent(fcf, price_to_fcf):
+    """Project free cash flow at 10 percent growth and discount it."""
     fcf_list = [fcf]
     for i in range(2026, 2036):
         fcf *= 1.1
@@ -39,6 +41,7 @@ def growth_10percent(fcf, price_to_fcf):
     
 
 def growth_15percent(fcf, price_to_fcf):
+    """Project free cash flow at 15 percent growth and discount it."""
     fcf_list = [fcf]
     for i in range(2026, 2036):
         fcf *= 1.15
@@ -59,6 +62,7 @@ def growth_15percent(fcf, price_to_fcf):
 
 
 def value_range(intrinsic_val_10cent, intrinsic_val_15cent, cash_assets):
+    """Build a discounted value range and include cash on hand."""
     lower_value_inc_cash = intrinsic_val_10cent + cash_assets
     upper_value_inc_cash = intrinsic_val_15cent + cash_assets
     lower_value_mos = lower_value_inc_cash * 0.7
@@ -67,6 +71,7 @@ def value_range(intrinsic_val_10cent, intrinsic_val_15cent, cash_assets):
 
 
 def millify(n):
+    """Format a large number with a scale suffix."""
     n = float(n)
     millidx = max(0,min(len(millnames)-1,
                         int(math.floor(0 if n == 0 else math.log10(abs(n))/3))))
@@ -76,6 +81,7 @@ def millify(n):
 
 
 def result(lower_value, upper_value, market_cap, ticker):
+    """Return a simple pass or fail result for the DCF screen."""
     if market_cap >= upper_value:
         return 0
     elif market_cap <= lower_value:
@@ -86,6 +92,7 @@ def result(lower_value, upper_value, market_cap, ticker):
 
 
 def run(ticker):
+    """Run the discounted cash flow screen for one stock."""
     free_cash_flow, market_cap, cash_assets = get_stock_data(ticker)
     if market_cap is None or cash_assets is None or free_cash_flow is None:
         return 0

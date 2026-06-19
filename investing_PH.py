@@ -2,6 +2,7 @@ import yfinance as yf
 
 
 def investing_ph_val(ttm_eps, expected_1y_growth, trailing_PE, curr_price):
+    """Check whether the stock meets the investingPH model rule."""
     fiv = ttm_eps * ((1 + expected_1y_growth)**5)*trailing_PE
     piv = fiv / (1.15 ** 5)
     max_buy_mos_adjusted = piv * 0.7
@@ -13,5 +14,6 @@ def investing_ph_val(ttm_eps, expected_1y_growth, trailing_PE, curr_price):
     
 
 def run(ticker, ttm_eps, expected_1y_growth, curr_price, trailing_PE):
+    """Run the PH investing screen for one stock."""
     return investing_ph_val(ttm_eps, expected_1y_growth, trailing_PE, curr_price)
 

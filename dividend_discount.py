@@ -4,6 +4,7 @@ divs_dict = {"2020":0, "2021":0, "2022":0, "2023":0, "2024":0}
 
 
 def get_stock_data(ticker_symbol, treasury_10yr):
+    """Fetch dividend history and estimate the cost of equity."""
     no_div = False
     stock = yf.Ticker(ticker_symbol)
     
@@ -26,6 +27,7 @@ def get_stock_data(ticker_symbol, treasury_10yr):
 
 
 def dividend_average_growth(last_5yr_divs):
+    """Calculate the average dividend growth over the last five years."""
     div_growths = []
     if last_5yr_divs[0] == 0:
         return None
@@ -40,6 +42,7 @@ def dividend_average_growth(last_5yr_divs):
 
 
 def calc_value(avg_div_growth, wacc):
+    """Calculate the dividend discount value with a margin of safety."""
     next_year_div = divs_dict["2024"] * (1 + avg_div_growth)
     value = next_year_div / (wacc - avg_div_growth)
     value_mos_adjusted = value * 0.7
@@ -47,6 +50,7 @@ def calc_value(avg_div_growth, wacc):
 
 
 def result(intrinsic_value, curr_price, ticker):
+    """Return a simple pass or fail result for the dividend screen."""
     if curr_price >= intrinsic_value:
         return 0
     else:
@@ -54,6 +58,7 @@ def result(intrinsic_value, curr_price, ticker):
 
 
 def run(ticker, treasury_10yr, curr_price):
+    """Run the dividend discount screen for one stock."""
     last_5yr_divs, wacc, no_div = get_stock_data(ticker, treasury_10yr)
     if no_div is True or curr_price is None:
         return 0

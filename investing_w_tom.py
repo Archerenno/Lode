@@ -2,6 +2,7 @@ import yfinance as yf
 
 
 def calc_intrinsic_val(ttm_eps, expected_1y_growth, trailing_PE):
+    """Estimate a future share value using growth and P/E."""
     eps_by_year = [ttm_eps]
     for i in range(1, 10):
         ttm_eps = ttm_eps + (ttm_eps * expected_1y_growth)
@@ -16,6 +17,7 @@ def calc_intrinsic_val(ttm_eps, expected_1y_growth, trailing_PE):
 
 
 def result(intrinsic_val, curr_price, ticker):
+    """Return a simple pass or fail result."""
     if intrinsic_val >= curr_price:
         return 1
     else:
@@ -24,5 +26,6 @@ def result(intrinsic_val, curr_price, ticker):
 
 
 def run(ticker, curr_price, ttm_eps, expected_1y_growth, trailing_PE):
+    """Run this investing screen for one stock."""
     value = calc_intrinsic_val(ttm_eps, expected_1y_growth, trailing_PE)
     return result(value, curr_price, ticker)
