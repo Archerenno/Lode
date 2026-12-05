@@ -33,10 +33,13 @@ A small Python project for screening stocks with a few value-investing models. T
 - Python 3.10+ recommended
 - `yfinance`
 
-Install the dependency with:
+Create a virtual environment and install the dependencies:
 
 ```bash
-pip install yfinance
+python -m venv .venv
+.venv\Scripts\activate        # Windows
+# source .venv/bin/activate   # macOS/Linux
+pip install -r requirements.txt
 ```
 
 ## Usage
