@@ -9,5 +9,6 @@ venv/
 # IDE
 .idea/
 
-# Claude files
-.claude/
+# Claude files (keep skills/agents/hooks in git; ignore per-run and personal state)
+.claude/state/
+.claude/settings.local.json

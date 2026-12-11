@@ -1,0 +1,3 @@
+# Workflow settings
+
+- Team: solo
