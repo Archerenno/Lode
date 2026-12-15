@@ -1,10 +1,9 @@
 import yfinance as yf
 
-divs_dict = {"2020":0, "2021":0, "2022":0, "2023":0, "2024":0}
-
 
 def get_stock_data(ticker_symbol, treasury_10yr):
     """Fetch dividend history and estimate the cost of equity."""
+    divs_dict = {str(year): 0 for year in range(2020, 2025)}
     no_div = False
     stock = yf.Ticker(ticker_symbol)
     
@@ -41,9 +40,9 @@ def dividend_average_growth(last_5yr_divs):
 
 
 
-def calc_value(avg_div_growth, wacc):
+def calc_value(avg_div_growth, wacc, last_dividend):
     """Calculate the dividend discount value with a margin of safety."""
-    next_year_div = divs_dict["2024"] * (1 + avg_div_growth)
+    next_year_div = last_dividend * (1 + avg_div_growth)
     value = next_year_div / (wacc - avg_div_growth)
     value_mos_adjusted = value * 0.7
     return value_mos_adjusted
@@ -65,7 +64,7 @@ def run(ticker, treasury_10yr, curr_price):
     else:
         avg_div_growth = dividend_average_growth(last_5yr_divs)
         if avg_div_growth is not None:
-            intrinsic_value = calc_value(avg_div_growth, wacc)
+            intrinsic_value = calc_value(avg_div_growth, wacc, last_5yr_divs[-1])
             return result(intrinsic_value, curr_price, ticker)
         else:
             return 0
