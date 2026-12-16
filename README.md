@@ -85,6 +85,17 @@ The file contains:
 - Company name
 - Combined value score
 
+## Branching and contributing
+
+- `main` is the default, stable branch. Please don't open feature or fix pull requests against it.
+- `dev` is the base branch for all work, and is merged into `main` when it's ready.
+
+To contribute a change:
+
+1. Create a branch from `dev`, for example `feat/<short-name>` or `fix/<short-name>`
+2. Open a pull request with `dev` as the base branch. GitHub selects `main` by default, so you'll need to change it
+3. Link the issue it addresses, if there is one
+
 ## Notes
 
 - The valuation rules are simplified scoring checks for my own personal use and entertainment, these are not professional
