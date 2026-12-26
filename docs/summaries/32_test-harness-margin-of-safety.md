@@ -43,7 +43,7 @@ The Peter Lynch check compares growth plus dividend yield with the P/E ratio. It
 
 ## 5. Check before merging
 
-- **No live analysis has been run on this branch.** Yahoo Finance is blocked in the cloud session, so both live commands (rows 5 and 6) stop with a connection error. The model changes are small and tested, but the documented command has never been seen to succeed. Running row 5 on the laptop would settle it.
+- **Live analysis was checked on the laptop, not in the cloud session.** Yahoo Finance is blocked in the cloud session, but both live commands (rows 5 and 6) passed in the later verification run, with FCG.NZ scoring 4.
 - **Two problems were noticed and left alone.** The discounted cash flow model crashes when a stock's free cash flow is exactly 0, which would stop a full scan. It has no issue yet, so it is recorded in `docs/TODO.md`. The Investing with Tom model is described as 10 years but grows and discounts over 9, which #16 already covers.
 
 ## 6. Docs updated
@@ -60,7 +60,7 @@ Run from the repo root with the environment from `docs/TESTING_AND_EVALUATION.md
 
 | # | Functionality | How to simulate/test | Expected output | Mode | Verified |
 |---|---|---|---|---|---|
-| 1 | Dependencies install from scratch, including `pytest` | From the repo root: `python -m venv /tmp/lode-check && /tmp/lode-check/bin/pip install -q -r requirements.txt && /tmp/lode-check/bin/python -m pytest --version` | Exits 0 and prints `pytest` followed by a version of 8 or higher | cli | 👤 steps not reproducible as written: the row uses `bin/`, but a Windows venv has `Scripts/` (literal run exited 127). With `Scripts/` substituted it exited 0 and printed `pytest 9.2.0` |
+| 1 | Dependencies install from scratch, including `pytest` | From the repo root: `python -m venv /tmp/lode-check && /tmp/lode-check/bin/pip install -q -r requirements.txt && /tmp/lode-check/bin/python -m pytest --version` (on Windows, in Git Bash, use `Scripts/` in place of `bin/`) | Exits 0 and prints `pytest` followed by a version of 8 or higher | cli | 👤 steps not reproducible as written: the row uses `bin/`, but a Windows venv has `Scripts/` (literal run exited 127). With `Scripts/` substituted it exited 0 and printed `pytest 9.2.0` |
 | 2 | The full suite passes | `python -m pytest` | Exits 0; the last line says `42 passed` | cli | ✅ auto: exit 0, `42 passed in 0.44s` |
 | 3 | Importing the main script does nothing | `python -c "import master"` | Exits 0 and prints nothing | cli | ✅ auto: exit 0, no output |
 | 4 | Changing the one setting moves a buy price | `python -c "import config, dividend_discount as d; print(round(d.calc_value(0.05, 0.10, 2.0), 2)); config.MARGIN_OF_SAFETY = 0.5; print(round(d.calc_value(0.05, 0.10, 2.0), 2))"` | Prints `29.4`, then `21.0` | cli | ✅ auto: exit 0, printed `29.4` then `21.0` |
