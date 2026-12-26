@@ -1,4 +1,5 @@
 import yfinance as yf
+import config
 
 PE_NO_GROWTH = 7
 AVG_AA_BOND_YIELD_PERCENT = 4.4
@@ -7,7 +8,7 @@ AVG_AA_BOND_YIELD_PERCENT = 4.4
 def benj_graham(ttm_eps, curr_AAA_bond_yield, expected_1y_growth, curr_price, ticker):
     """Check whether the stock meets the Benjamin Graham style value rule."""
     value = (ttm_eps * (8.5 + (2 * expected_1y_growth)) * 4.4)/curr_AAA_bond_yield
-    value_mos_adjusted = value * 0.7
+    value_mos_adjusted = value * (1 - config.MARGIN_OF_SAFETY)
     if value_mos_adjusted <= curr_price:
         return 0
     else:
