@@ -81,3 +81,12 @@ Rows are numbered from the top. Run them from the repo root with the environment
 
 ## 7. Ready to merge? / Suggested further changes?
 Ready to merge. All acceptance criteria are met, the 57 tests pass offline, and no changes are needed on this branch. Suggested later, separately: limit the oversized values near the growth limit (§4).
+
+## Cloud handoff
+Issue: #5
+PR: #33
+Branch: feat/issue-5-cost-of-equity
+Base: dev
+Plan: plan/issue-5-cost-of-equity.md
+Reviewed: 97f2a44e11f1fe6e30ff27cb221dc1a2979f2b2d
+Needs Verify: none
