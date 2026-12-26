@@ -3,12 +3,13 @@
 Issue: #2. Plan: `plan/issue-2-zero-dividend-crash.md`.
 
 ## 1. Criticality
-Criticality: low
+Criticality: med
 
 - Technical risk: low. This is a bug fix in one function of one model, with regression tests for each case. The worst realistic mistake is a stock wrongly losing its dividend point because a fetch failed (§4.1). Nothing is stored except the results CSV, which can be rebuilt by rescanning, so reverting the PR would put things right.
 - Design decisions: low. It restores the intended behaviour, using the existing rule that a model that cannot run scores 0 (§3.1).
 - Considered higher: med, because the "root cause recorded in the PR" criterion has no automated test. It didn't apply: that criterion is a written record, present in the PR description, and all the behaviour is tested. The review took one round and the code matches the plan.
 - Criteria resting only on testing-table rows: none
+- Raised from low to med by the pipeline: §5 lists something that could not be verified here (behaviour against live Yahoo Finance data and real rate limiting), which sets a floor of med. Med adds a second, independent review.
 
 ## 2. What was built
 
