@@ -19,7 +19,7 @@ A small Python project for screening stocks with a few value-investing models. T
 ## Files
 
 - `master.py` - main orchestration script
-- `config.py` - shared settings, including the margin of safety (`MARGIN_OF_SAFETY`)
+- `config.py` - shared settings, including the margin of safety (`MARGIN_OF_SAFETY`) and the expected market return (`EXPECTED_MARKET_RETURN`)
 - `tests/` - offline test suite, run with `python -m pytest`
 - `benjamin_graham.py` - Benjamin Graham style valuation check
 - `discounted_cashflow.py` - free cash flow based valuation
@@ -79,6 +79,18 @@ The script will write progress updates to the terminal and save results in batch
 Edit `MARGIN_OF_SAFETY` in `config.py`. It is the fraction taken off each estimated value to get the buy price, so `0.30` means 30% below. It applies to every model except Peter Lynch, which is a ratio check with no estimated value.
 
 In code, read it as `config.MARGIN_OF_SAFETY` rather than with `from config import ...`, so that tests can change it.
+
+### Change the expected market return
+
+Edit `EXPECTED_MARKET_RETURN` in `config.py`. It is the yearly return you expect from the share market as a whole, so `0.08` means 8%. The dividend discount model uses it to work out the cost of equity, which is the return a shareholder should demand from a stock given its risk (beta):
+
+```text
+cost of equity = treasury yield + beta * (expected market return - treasury yield)
+```
+
+A higher setting lowers dividend discount values, so fewer stocks pass (for any stock with a positive beta). If a stock's dividends grow as fast as its cost of equity or faster, the model doesn't apply and the stock fails that check.
+
+The 8% growth assumed in `master.py` for stocks with no analyst estimate is a separate number and doesn't follow this setting.
 
 ## Output
 

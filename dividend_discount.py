@@ -1,3 +1,4 @@
+import math
 import yfinance as yf
 import config
 
@@ -21,7 +22,7 @@ def get_stock_data(ticker_symbol, treasury_10yr):
     beta = stock.info.get('beta', None)
     if beta is None:
         beta = 1
-    cost_of_equity = treasury_10yr + beta * (treasury_10yr - 0.08)
+    cost_of_equity = treasury_10yr + beta * (config.EXPECTED_MARKET_RETURN - treasury_10yr)
 
     return last_5yr_divs, cost_of_equity, no_div
 
@@ -41,10 +42,17 @@ def dividend_average_growth(last_5yr_divs):
 
 
 
-def calc_value(avg_div_growth, wacc, last_dividend):
-    """Calculate the dividend discount value with a margin of safety."""
+def calc_value(avg_div_growth, cost_of_equity, last_dividend):
+    """Calculate the dividend discount value with a margin of safety.
+
+    Return None if the cost of equity does not exceed the dividend growth,
+    where the Gordon growth model is not valid.
+    """
+    # isclose: rounding must not turn equal rates into an enormous value.
+    if cost_of_equity <= avg_div_growth or math.isclose(cost_of_equity, avg_div_growth):
+        return None
     next_year_div = last_dividend * (1 + avg_div_growth)
-    value = next_year_div / (wacc - avg_div_growth)
+    value = next_year_div / (cost_of_equity - avg_div_growth)
     value_mos_adjusted = value * (1 - config.MARGIN_OF_SAFETY)
     return value_mos_adjusted
 
@@ -59,13 +67,15 @@ def result(intrinsic_value, curr_price, ticker):
 
 def run(ticker, treasury_10yr, curr_price):
     """Run the dividend discount screen for one stock."""
-    last_5yr_divs, wacc, no_div = get_stock_data(ticker, treasury_10yr)
+    last_5yr_divs, cost_of_equity, no_div = get_stock_data(ticker, treasury_10yr)
     if no_div is True or curr_price is None:
         return 0
     else:
         avg_div_growth = dividend_average_growth(last_5yr_divs)
         if avg_div_growth is not None:
-            intrinsic_value = calc_value(avg_div_growth, wacc, last_5yr_divs[-1])
+            intrinsic_value = calc_value(avg_div_growth, cost_of_equity, last_5yr_divs[-1])
+            if intrinsic_value is None:
+                return 0
             return result(intrinsic_value, curr_price, ticker)
         else:
             return 0
