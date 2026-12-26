@@ -19,6 +19,8 @@ A small Python project for screening stocks with a few value-investing models. T
 ## Files
 
 - `master.py` - main orchestration script
+- `config.py` - shared settings, including the margin of safety (`MARGIN_OF_SAFETY`)
+- `tests/` - offline test suite, run with `python -m pytest`
 - `benjamin_graham.py` - Benjamin Graham style valuation check
 - `discounted_cashflow.py` - free cash flow based valuation
 - `dividend_discount.py` - dividend discount model
@@ -32,6 +34,7 @@ A small Python project for screening stocks with a few value-investing models. T
 
 - Python 3.10+ recommended
 - `yfinance`
+- `pytest` (for the tests)
 
 Create a virtual environment and install the dependencies:
 
@@ -51,7 +54,7 @@ The project is currently driven from `master.py`.
 `master.py` currently ends by running a sample analysis for `FCG.NZ`:
 
 ```python
-run_analysis_one_stock(yf.Ticker("FCG.NZ"), 0.0488, 0.0488)
+run_analysis_one_stock(yf.Ticker("FCG.NZ"), 0.0478, 0.059)
 ```
 
 This is useful for quick testing while developing.
@@ -70,6 +73,12 @@ When prompted, enter:
 - The AAA bond yield for the same market
 
 The script will write progress updates to the terminal and save results in batches of 10 stocks.
+
+### Change the margin of safety
+
+Edit `MARGIN_OF_SAFETY` in `config.py`. It is the fraction taken off each estimated value to get the buy price, so `0.30` means 30% below. It applies to every model except Peter Lynch, which is a ratio check with no estimated value.
+
+In code, read it as `config.MARGIN_OF_SAFETY` rather than with `from config import ...`, so that tests can change it.
 
 ## Output
 

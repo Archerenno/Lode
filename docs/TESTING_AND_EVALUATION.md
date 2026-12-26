@@ -1,5 +1,7 @@
 # Testing and evaluation
 
+Manual test tables for each feature are in [manual-tests/](manual-tests/).
+
 ## Local verification setup
 
 - Start: none, this is a command-line app. Install once from the repo root: `python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt` (on Windows activate with `.venv\Scripts\activate`)
