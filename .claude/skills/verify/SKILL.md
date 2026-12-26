@@ -23,9 +23,9 @@ with the reason `steps not reproducible as written`.
 
 ## Step 0
 
-Write `verify` to `.claude/state/current-stage`:
+Write `verify` to this session's stage marker (`.claude/state/current-stage-<session id>`):
 ```
-mkdir -p "${CLAUDE_PROJECT_DIR:-.}/.claude/state" && echo "verify" > "${CLAUDE_PROJECT_DIR:-.}/.claude/state/current-stage"
+mkdir -p "${CLAUDE_PROJECT_DIR:-.}/.claude/state" && echo "verify" > "${CLAUDE_PROJECT_DIR:-.}/.claude/state/current-stage-${CLAUDE_CODE_SESSION_ID:-shared}"
 ```
 
 ## Input contract
@@ -155,7 +155,8 @@ Also give the commit SHA you tested and the GIF filenames.
 ## `Local verification setup` format
 
 Each project using this workflow keeps this section at the top of
-`docs/TESTING_AND_EVALUATION.md`. Merge keeps it current.
+`docs/TESTING_AND_EVALUATION.md`. Merge keeps it current. The tests themselves
+live in `docs/manual-tests/`, one file per feature.
 
 ```markdown
 ## Local verification setup

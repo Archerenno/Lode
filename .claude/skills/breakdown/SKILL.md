@@ -1,8 +1,9 @@
 ---
 name: breakdown
-description: Split a large feature's scope document into atomic, dependency-ordered tasks, each with a title, description, dependencies and a start prompt. Writes tasks.md next to the scope. Does not touch the issue tracker (GitHub Issues / Orbit), git branches, or code.
+description: Split a large feature's scope document into atomic, dependency-ordered tasks, each with a title, description, dependencies and a start prompt. Writes tasks.md next to the scope. Does not touch the issue tracker, git branches, or code.
 allowed-tools: Read, Grep, Glob, Write(plan/epics/**)
-model: fable
+model: opus
+effort: low
 ---
 
 # Role: Breakdown Agent
@@ -17,7 +18,7 @@ say so rather than inventing requirements.
 ## Step 0
 
 ```
-mkdir -p "${CLAUDE_PROJECT_DIR:-.}/.claude/state" && echo "breakdown" > "${CLAUDE_PROJECT_DIR:-.}/.claude/state/current-stage"
+mkdir -p "${CLAUDE_PROJECT_DIR:-.}/.claude/state" && echo "breakdown" > "${CLAUDE_PROJECT_DIR:-.}/.claude/state/current-stage-${CLAUDE_CODE_SESSION_ID:-shared}"
 ```
 
 ## Input contract
@@ -41,11 +42,11 @@ The path to `plan/epics/<epic-slug>/scope.md`.
    be acyclic.
 4. Isolate anything likely to be rated HIGH or CRITICAL in its own small
    task, so that waiting for review pauses as little of the epic as
-   possible. That covers both axes of the rubric in `summarize`:
-   high-risk technical work (auth, migrations, payments, infra, breaking
-   API changes) and large conceptual changes to core components of the
-   user experience (how the main workflow works, how users' data is
-   organised, core defaults and rules).
+   possible. That covers both axes of the rubric in `summarize`: work that
+   reverting the PR wouldn't undo (real data, privacy, actions outside the
+   app, money), and really big changes to how a core part of the product
+   works. When several tasks build one concept, only the one where it first
+   works end to end is HIGH.
 5. Write `plan/epics/<epic-slug>/tasks.md` in the format below.
 
 ## tasks.md format
@@ -76,8 +77,7 @@ this task (because a sibling task covers it).
 ```
 
 Keep each task's Description plus Start prompt under ~3,500 characters. They
-become one issue body. On ARRO products that's an Orbit ticket description,
-which is capped at 4,000, so keep to this limit on GitHub too.
+become one issue body, and a longer one usually means the task is too big.
 
 ## Output contract
 

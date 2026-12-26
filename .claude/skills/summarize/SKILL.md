@@ -1,7 +1,7 @@
 ---
 name: summarize
-description: Generate a pre-merge decision summary for an approved PR, comparing what was built to the plan and drafting doc changes. Idempotent; rerun after each revision cycle. Never merges or deletes anything.
-allowed-tools: Read, Grep, Glob, Write(docs/summaries/**), Write(.claude/workflow.md), Bash(git log:*, git diff:*, git add:*, git commit:*, git push:*, gh pr view:*, gh pr diff:*, gh pr ready:*, gh pr comment:*)
+description: Generate a pre-merge decision summary for an approved PR, comparing what was built to the plan, and update the permanent docs on the feature branch. Idempotent; rerun after each revision cycle. Never merges or deletes anything.
+allowed-tools: Read, Grep, Glob, Edit(docs/**), Edit(README.md), Write(docs/**), Write(.claude/workflow.md), Bash(git log:*, git diff:*, git add:*, git commit:*, git push:*, gh pr view:*, gh pr diff:*, gh pr ready:*, gh pr comment:*)
 ---
 
 # Role: Summarize Agent (pre-merge, branch stays open)
@@ -18,9 +18,9 @@ current state. Only the final summary before the merge matters.
 
 ## Step 0
 
-Write `summarize` to `.claude/state/current-stage`:
+Write `summarize` to this session's stage marker (`.claude/state/current-stage-<session id>`):
 ```
-mkdir -p "${CLAUDE_PROJECT_DIR:-.}/.claude/state" && echo "summarize" > "${CLAUDE_PROJECT_DIR:-.}/.claude/state/current-stage"
+mkdir -p "${CLAUDE_PROJECT_DIR:-.}/.claude/state" && echo "summarize" > "${CLAUDE_PROJECT_DIR:-.}/.claude/state/current-stage-${CLAUDE_CODE_SESSION_ID:-shared}"
 ```
 
 ## Input contract
@@ -45,20 +45,37 @@ Either the PR number or the branch name for a specific feature.
      risks. Keep these separate from design decisions. The risks set the
      technical axis of the rating, so explain each one in terms of what
      users would experience if it went wrong.
-   - Anything the human should check before deciding to merge.
-   - Proposed doc changes (drafted here, not applied here).
+   - Anything the human should check before deciding to merge, in plain
+     prose: what is uncertain or untested, and why it matters.
+   - **Docs updated**: one line per permanent doc you changed and why (see
+     step 3). Don't repeat the text you wrote there.
    - A manual testing table (see below) for every user-facing or
      externally-observable behaviour this branch introduced or changed.
    - Assign each heading a number (and subheadings a decimal) for easy reference in discussion.
-3. The actual permanent docs are updated only in the Finish & Cleanup stage,
-   so they reflect the final shipped state including any changes triggered by
-   this very summary.
+3. Update the permanent docs in `docs/` (and `README.md` if needed) now, on
+   this branch, while the diff is in your context. Nothing reaches the base
+   branch until the PR merges, and if you are run again after a revision you
+   correct them to match the new state.
+   - Read only the sections you will change (`grep -n '^#'`, then that range).
+   - Put the testing table, without its `Verified` column, in
+     `docs/manual-tests/<feature>.md` (e.g. `chat-routes.md`): a title, any
+     setup, then the table. Use a new file for a new feature, or update the rows
+     in the file that already covers it. Don't number the files or list them
+     anywhere, so that two open PRs never edit the same place.
+   - `docs/TESTING_AND_EVALUATION.md` holds only `## Local verification setup`
+     and one line pointing to `docs/manual-tests/`. Add anything missing from the
+     setup. If older test sections are still there, update their rows in place,
+     but don't add new sections and don't move the old ones in a feature PR.
+   - Give every durable fact in the plan and summary (hazards, deferred
+     follow-ups, decisions) a home in `docs/`, `docs/TODO.md` or a code
+     comment. The plan and summary are deleted at merge.
+   - `git grep` for stale references to anything this branch changed.
 
 ### Manual testing table
 
-`docs/TESTING_AND_EVALUATION.md` is the single running record of how every
-feature in this repo is manually verified — there is no PR-gating CI, so this
-is often the only verification that happens before something ships. Every
+`docs/manual-tests/`, with one file per feature, is the running record of how
+every feature in this repo is manually verified. Automated tests rarely cover
+everything a user sees, so this is often the only check of it. Every
 summary must include one table so that record stays complete:
 
 ```markdown
@@ -96,7 +113,7 @@ follow it literally:
 - If a row needs a test account, seed data, or a dev-only flag, use the ones
   listed under `## Local verification setup` in
   `docs/TESTING_AND_EVALUATION.md`. If what's needed isn't there, add the
-  missing setup line to your proposed doc changes.
+  missing setup line when you update the docs.
 
 - One row per distinct behaviour, not one row for the whole feature — a
   happy path, each error/edge case, and any state that persists differently
@@ -107,12 +124,11 @@ follow it literally:
   exercise by hand, name it and how to turn it on.
 - "Expected output" must be specific enough to fail loudly if wrong — not
   "it works", but the exact text, status, state transition, or visual result.
-- If this branch changed or extended a behaviour that already has rows in
-  `docs/TESTING_AND_EVALUATION.md`, say so explicitly and note whether the
-  Finish stage should replace those rows or add new ones alongside them.
-- This table is drafted here only, exactly like every other proposed doc
-  change in this skill — it is not applied to the permanent doc until Finish
-  & Cleanup merges it in (see that skill's Step 1).
+- If this branch changed or extended a behaviour that already has rows
+  (`git grep` in `docs/manual-tests/` and `docs/TESTING_AND_EVALUATION.md`),
+  update those rows in place there rather than adding duplicates.
+- If your task says `VERIFY SKIPPED: <reason>`, add `### Verification run` under
+  the table in the summary with the line `- Skipped (<reason>)`.
 
 ### Criticality rating
 
@@ -121,16 +137,19 @@ balances two things, because the human doesn't read the code but users do
 feel what breaks:
 
 - **Technical risk**: how badly users or the business get hurt if this
-  code is subtly wrong (data exposed or lost, money moved wrongly,
-  production down), and how hard that is to undo. This is mostly invisible
-  in the diff to a non-reader, which is exactly why the rating has to flag
-  it.
+  code is subtly wrong, and above all whether reverting the PR would put
+  things right. This is mostly invisible in the diff to a non-reader, which
+  is exactly why the rating has to flag it.
 - **Design decisions**: how much the change alters the *concept* of the
-  product for users, meaning how its core parts work, behave or fit
-  together from the user's point of view. A large conceptual change to a
-  core component deserves the human's eyes even when the issue asked for it
-  exactly, because it reshapes the product. Whether the issue described the
-  change doesn't matter.
+  product, meaning how its core parts work and achieve their outcomes. The
+  human reads only the high reviews, and relies on them to keep a high-level
+  picture of the product and adjust it. A really big conceptual change
+  deserves their eyes even when it is easy to revert, and even when the
+  issue asked for it exactly.
+
+So a change is **high** for one of two reasons only: it is hard or
+impossible to undo, or the human needs to read about it to understand how
+the product works. Everything else is med or low.
 
 Score each axis separately. **The rating is the higher of the two.** Design
 decisions can reach **high** but never **critical**: a conceptual change
@@ -139,9 +158,8 @@ can be undone by a follow-up PR.
 **Team or solo.** Read `Team:` in `.claude/workflow.md` (`/autoship` passes it
 to you). `critical` exists only for `Team: team`, because it needs a second
 developer. For `Team: solo`, a change that meets a critical criterion is
-rated `high`. Say in the reasons that it met a critical criterion, and list
-each irreversible risk in the formal review checklist. If the file is
-missing and you're running interactively, ask the human "solo or team?" and
+rated `high`. Say in the reasons that it met a critical criterion, and
+explain each irreversible risk there. If the file is missing and you're running interactively, ask the human "solo or team?" and
 write `- Team: <answer>` into it. Otherwise assume `team`.
 
 **Take the highest level that any criterion clearly triggers. When you're
@@ -180,20 +198,26 @@ not critical. Rate those on what they actually do.
   - breaking changes to a public/external API, webhook, or file format that
     other systems consume
   - rewriting or replacing a core service wholesale
-- **high**: expensive or awkward to undo, but contained and reversible:
-  - additive migrations (new tables, columns, indexes) that don't touch
-    existing rows or policies
-  - CI, staging-only or non-release environment config, observability wiring
-  - auth or deploy code that is touched but not changed in behaviour (a
-    move, a rename, an added env var)
-  - a new external service or vendor integration
-  - the implementation diverged materially from the plan
-  - an acceptance criterion is covered neither by an automated test nor by
-    a `browser`/`cli` row of the manual testing table, i.e. only a human can
-    check it
+- **high**: ask "if this is wrong, would reverting the PR fail to put things
+  right?" It is high only when the answer is yes and you can name the damage
+  that would remain, in one of these areas:
+  - **real data**: deleting, overwriting or migrating the user's real data,
+    or storing it for the first time in a format that is costly to change
+    later. Data that can be rebuilt by running something again doesn't
+    count, and neither does a schema or format that holds no real data yet.
+  - **privacy**: personal data or credentials could reach a public repo,
+    logs or a new outside service
+  - **actions outside the app**: sending messages, changing things in other
+    accounts or services, or deleting files the app doesn't own
+  - **money**: a new paid service, or automated paid calls (e.g. to an AI
+    API) without a spending limit
 - **med**: normal feature work with contained blast radius:
   - changes spanning several modules, or touching shared/core utilities
   - new third-party dependencies
+  - additive migrations that don't touch existing rows or policies
+  - CI or environment config that could break setup, checks or releases
+  - the implementation diverged materially from the plan
+  - an acceptance criterion that no automated test covers
   - more than one review round was needed
 - **low**: isolated and well-tested: internal refactors with unchanged
   behaviour, test-only changes, docs, small bug fixes confined to one
@@ -202,22 +226,25 @@ not critical. Rate those on what they actually do.
 #### Design decisions
 
 Score from the Design decisions section of this summary. Judge the *size of
-the conceptual change* and *how core the component is* to the user's
-experience: the parts users rely on most or that the rest of the product
-builds on (e.g. the main workflow, how their data is organised, how
-accounts, billing or navigation work). Don't count every visible tweak; ask
-whether a regular user would have to think about the product differently
-afterwards.
+the conceptual change* and *how core the component is*: the parts users rely
+on most or that the rest of the product builds on. Don't count every visible
+tweak, and don't add small decisions up into a big one.
 
-- **high**: a large conceptual change to a core component, such as:
-  - the main workflow or a core flow works differently (new steps, a
-    different order, a different model of how it works)
-  - the way users' data or content is structured, grouped or owned changes
-    (e.g. projects become workspaces, items move from per-user to shared)
-  - a core feature is added, removed, merged or split in a way that changes
-    how users navigate or think about the product
-  - a core default or rule users rely on changes (what's automatic vs.
-    manual, what's visible by default, what happens on save or delete)
+- **high**: a really big change to how the product works. The test: without
+  reading about it, the human's high-level picture of how the product
+  achieves its outcomes would be wrong, or missing a major piece. Such as:
+  - a core capability works for the first time, or is removed, merged or
+    split
+  - the main workflow or a core flow follows a different model
+  - the way users' data is structured, grouped or owned changes
+  - what is decided by AI, by code or by the user changes in a core part
+  - a core rule or default that users rely on changes
+
+  Not high: layout, navigation placement, wording and styling; plumbing,
+  shared libraries and file formats; a planner assumption that only fills in
+  a detail; or work on a concept that an earlier high review already
+  explained. When several tasks of an epic build one concept, only the task
+  where it first works end to end is high.
 - **med**: a conceptual change to a non-core component, or a contained
   change to a core one that users will notice but won't have to rethink
   (a new option or setting, a new view of existing data, an extra step in
@@ -231,22 +258,25 @@ afterwards.
 ## 1. Criticality
 Criticality: <low|med|high|critical>
 
-- Technical risk: <level>. <reasons, naming the specific risk>
+- Technical risk: <level>. <reasons, naming the specific risk, and whether reverting the PR would put things right>
 - Design decisions: <level>. <reasons, pointing at §N.M entries>
 - Considered higher: <level and why it didn't apply, or "no">
 - Criteria resting only on testing-table rows: <row numbers, or "none">
 ```
 
 The last line lists the `browser`/`cli` rows that are the *only* check of
-some acceptance criterion (no automated test covers it). `/autoship` raises the
-rating to high if any of them isn't ✅ after Verify, because then nobody has
-actually checked that criterion.
+some acceptance criterion (no automated test covers it). If any of them isn't
+✅ after Verify, nobody has actually checked that criterion. `/autoship` then
+has the thorough reviewer check it, and blocks the task if it can't.
 
-For **high** and **critical**, end section 1 with `### 1.1 Formal review
-checklist`: the specific things the reviewer must check, namely the risky
-hunks, the design decisions to confirm, and the rows of the manual testing
-table to run themselves. For a solo project's high that met a critical
-criterion, list each irreversible risk here too.
+**Don't write a review checklist**, at any rating. The human reviews by reading
+the description for anything odd and challenging the ideas in it. So describe
+risks, doubtful choices, rejected alternatives and divergences from the plan
+openly where they belong in the text, with enough reasoning to argue with.
+
+When the **design** axis is high, add `### 1.1 How it works now`: at most
+200 words, with no code or file names, on what outcome this part achieves,
+how it gets there step by step, and what the human could choose to adjust.
 
 ### Draft state follows criticality
 
@@ -293,10 +323,19 @@ This applies to every "what shipped" section, not just section 1 — a
 decisions/gotchas bullet that just restates a diff hunk without saying why
 it matters has the same problem.
 
+### Don't repeat other documents
+
+Link to the issue, plan section or PR instead of restating them, don't paste
+diff hunks, and state each fact once, referring back to its section number.
+This trims repetition, not explanation. Always give in full: the criticality
+reasons, design decisions, risks, every row of the manual testing
+table, and any durable fact that exists only in the plan, because the plan is
+deleted at merge.
+
 ## Guardrails
 
-- Do not edit the permanent project documentation. Only draft proposed
-  changes inside the summary file.
+- The only files you may change are the summary, `docs/`, `README.md` and
+  `.claude/workflow.md`. Never change code or tests.
 - Do not delete anything. Cleanup happens after the merge.
 - Do not merge.
 - If you spot an improvement, describe it, do not implement it. A change
