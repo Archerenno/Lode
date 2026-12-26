@@ -142,6 +142,7 @@ def evaluate_market():
         if i % 10 == 0 or (i == len(NZX_TICKERS)):
             print_to_csv(data)
 
-# Comment out the analysis of a single stock and un-comment the following line the run analysis over the entire market
-# evaluate_market()
-run_analysis_one_stock(yf.Ticker("FCG.NZ"), 0.0478, 0.059)
+if __name__ == "__main__":
+    # Comment out the analysis of a single stock and un-comment the following line the run analysis over the entire market
+    # evaluate_market()
+    run_analysis_one_stock(yf.Ticker("FCG.NZ"), 0.0478, 0.059)
