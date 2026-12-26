@@ -60,15 +60,18 @@ Run from the repo root with the environment from `docs/TESTING_AND_EVALUATION.md
 
 | # | Functionality | How to simulate/test | Expected output | Mode | Verified |
 |---|---|---|---|---|---|
-| 1 | Dependencies install from scratch, including `pytest` | From the repo root: `python -m venv /tmp/lode-check && /tmp/lode-check/bin/pip install -q -r requirements.txt && /tmp/lode-check/bin/python -m pytest --version` | Exits 0 and prints `pytest` followed by a version of 8 or higher | cli | pending |
-| 2 | The full suite passes | `python -m pytest` | Exits 0; the last line says `42 passed` | cli | pending |
-| 3 | Importing the main script does nothing | `python -c "import master"` | Exits 0 and prints nothing | cli | pending |
-| 4 | Changing the one setting moves a buy price | `python -c "import config, dividend_discount as d; print(round(d.calc_value(0.05, 0.10, 2.0), 2)); config.MARGIN_OF_SAFETY = 0.5; print(round(d.calc_value(0.05, 0.10, 2.0), 2))"` | Prints `29.4`, then `21.0` | cli | pending |
-| 5 | Documented single-stock analysis works on live data (needs Yahoo Finance) | Run the command under "Single-stock analysis" in `docs/TESTING_AND_EVALUATION.md` | Exits 0. Prints `Value Score for FCG.NZ: N`, then a list `['FCG.NZ', '<company name>', N]` with the same whole number N from 0 to 6. The name is not `Not Found` | cli | pending |
-| 6 | Running the script still analyses the sample stock (needs Yahoo Finance) | `python master.py` | Exits 0 and prints one line, `Value Score for FCG.NZ: N`, with N from 0 to 6 | cli | pending |
+| 1 | Dependencies install from scratch, including `pytest` | From the repo root: `python -m venv /tmp/lode-check && /tmp/lode-check/bin/pip install -q -r requirements.txt && /tmp/lode-check/bin/python -m pytest --version` | Exits 0 and prints `pytest` followed by a version of 8 or higher | cli | 👤 steps not reproducible as written: the row uses `bin/`, but a Windows venv has `Scripts/` (literal run exited 127). With `Scripts/` substituted it exited 0 and printed `pytest 9.2.0` |
+| 2 | The full suite passes | `python -m pytest` | Exits 0; the last line says `42 passed` | cli | ✅ auto: exit 0, `42 passed in 0.44s` |
+| 3 | Importing the main script does nothing | `python -c "import master"` | Exits 0 and prints nothing | cli | ✅ auto: exit 0, no output |
+| 4 | Changing the one setting moves a buy price | `python -c "import config, dividend_discount as d; print(round(d.calc_value(0.05, 0.10, 2.0), 2)); config.MARGIN_OF_SAFETY = 0.5; print(round(d.calc_value(0.05, 0.10, 2.0), 2))"` | Prints `29.4`, then `21.0` | cli | ✅ auto: exit 0, printed `29.4` then `21.0` |
+| 5 | Documented single-stock analysis works on live data (needs Yahoo Finance) | Run the command under "Single-stock analysis" in `docs/TESTING_AND_EVALUATION.md` | Exits 0. Prints `Value Score for FCG.NZ: N`, then a list `['FCG.NZ', '<company name>', N]` with the same whole number N from 0 to 6. The name is not `Not Found` | cli | ✅ auto: exit 0, `Value Score for FCG.NZ: 4`, then `['FCG.NZ', 'Fonterra Co-operative Group Lim', 4]` |
+| 6 | Running the script still analyses the sample stock (needs Yahoo Finance) | `python master.py` | Exits 0 and prints one line, `Value Score for FCG.NZ: N`, with N from 0 to 6 | cli | ✅ auto: exit 0, one line `Value Score for FCG.NZ: 4` |
 
 ### Verification run
-- Skipped (--skip-verify (this is a cloud run; verification can happen on the laptop))
+- Commit: a64945b · Date: 2026-12-26 · Result: PARTIAL
+- ✅ 5 · ❌ 0 · 👤 1 (of which 1 was an automatable row that could not run)
+- Row 1: the command is written for a POSIX venv layout and fails on Windows at `/tmp/lode-check/bin/pip`. The same steps with `Scripts/` in place of `bin/` passed, but that is not the row as written.
+- Run on Windows with Python 3.12.15, in a new `.venv` built from `requirements.txt`.
 
 ## 8. Ready to merge? / Suggested further changes?
 
