@@ -1,12 +1,14 @@
 import yfinance as yf
+from inputs import is_positive_number
 
 def get_stock_data(ticker_symbol):
     stock = yf.Ticker(ticker_symbol)
     
-    # Get dividend yield
-    dividend_yield = stock.info.get("dividendYield", None) # Returns None if the specified metric is not found in the dict
-    if dividend_yield is not None:
-        dividend_yield *= 100
+    # Yahoo gives the dividend yield as a percentage already (2.5 means 2.5%).
+    # A stock that pays no dividend has no yield, which counts as 0%.
+    dividend_yield = stock.info.get("dividendYield", None)
+    if not is_positive_number(dividend_yield):
+        dividend_yield = 0
 
     return dividend_yield
 
@@ -25,11 +27,10 @@ def peter_lynch_val(exp_growth, div_yield, PE_ratio):
         return 1
     
 
-def run(ticker, expected_1y_growth, trailing_PE):
+def run(ticker, expected_1y_growth, trailing_PE, ttm_eps):
+    """Run the Lynch screen. No positive earnings and P/E is a fail."""
+    if not (is_positive_number(ttm_eps) and is_positive_number(trailing_PE)):
+        return 0
     div_yield = get_stock_data(ticker)
     pl_expected_1y_growth = 100 * expected_1y_growth
-    if div_yield is None:
-        return 0
-    else:
-        return peter_lynch_val(pl_expected_1y_growth, div_yield, trailing_PE)
-
+    return peter_lynch_val(pl_expected_1y_growth, div_yield, trailing_PE)
