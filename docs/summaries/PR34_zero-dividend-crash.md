@@ -38,7 +38,7 @@ There are no conceptual changes. One assumption is worth knowing:
 ## 4. Technical notes and risks
 
 ### 4.1 A failed fetch looks like a failed test in the CSV
-A stock whose dividend fetch failed can score one point too low, and only the terminal message says why. During a long rate-limited scan this could affect many stocks. Rescanning corrects it. #11 and #15 (per-model results in the CSV) are the places to make it visible.
+A stock whose dividend fetch failed can score one point too low, and only the terminal message says why. Some failures (for example HTTP 500 once the stock's timezone is cached) come back from yfinance as an empty history, so the model prints no message for them. During a long rate-limited scan this could affect many stocks. Rescanning corrects it. #11 and #15 (per-model results in the CSV) are the places to make it visible.
 
 ### 4.2 Every error type is caught, but only around the fetch
 The errors yfinance raises share no useful common type, so the code catches all of them. The catch covers only the fetch itself, not the adding up of dividends, so a bug in that calculation still shows up as a crash instead of a quiet 0.
@@ -76,3 +76,12 @@ Set up as in `docs/TESTING_AND_EVALUATION.md` and run each command from the repo
 
 ## 8. Ready to merge? / Suggested further changes?
 Ready to merge. No changes are suggested on this branch. The follow-ups are #5 (§4.3), #11 and #15 (§4.1), and the unhandled failure in `docs/TODO.md` (§5).
+
+## Cloud handoff
+Issue: #2
+PR: #34
+Branch: feat/issue-2-zero-dividend-crash
+Base: dev
+Plan: plan/issue-2-zero-dividend-crash.md
+Reviewed: d8edd9798e4a117fa03fdd3b0541743bd563aba8
+Needs Verify: none

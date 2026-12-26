@@ -7,5 +7,6 @@ Known follow-ups that have no GitHub issue yet.
   `discounted_cashflow.run`). This would stop a full market scan.
 - A failed `stock.info` fetch (no connection, or a yfinance rate limit) still
   stops a full market scan. `master.run_analysis_one_stock` reads it without
-  handling errors before any model runs. Only the dividend fetch is protected.
+  handling errors, and the discounted cash flow, Peter Lynch and dividend models
+  each fetch it again. Only the dividend fetch is protected.
   Working within the rate limits (#8) makes this rarer but does not handle it.
