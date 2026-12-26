@@ -33,7 +33,7 @@ python -c "import master, yfinance as yf; print(master.run_analysis_one_stock(yf
 The arguments are the ticker (NZX symbols end in `.NZ`), the 10-year treasury
 yield as a fraction (0.0478 is 4.78%) and the AAA bond yield as a percentage
 (5.9 is 5.9%). It prints a row of ticker, company name and value score (0 to 6).
-Scores change with live market data, and the open valuation bugs (#5, #6) mean
+Scores change with live market data, and the open valuation bug (#6) means
 they should not be relied on yet.
 
 `python master.py` runs the built-in FCG.NZ sample instead. It passes the AAA
