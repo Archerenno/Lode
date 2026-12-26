@@ -73,3 +73,12 @@ Run from the repo root with the environment from `docs/TESTING_AND_EVALUATION.md
 ## 8. Ready to merge? / Suggested further changes?
 
 Ready to merge. The review approved the code at `c7ffd25` in one round, and all 42 tests pass. No further changes are needed on this branch. Suggested follow-up: open an issue for the free cash flow crash in §5.
+
+## Cloud handoff
+Issue: #1
+PR: #32
+Branch: feat/issue-1-test-harness-margin-of-safety
+Base: dev
+Plan: plan/issue-1-test-harness-margin-of-safety.md
+Reviewed: 7894e5693ca0bf1c989b7ac0776748e8d525eb40
+Needs Verify: 5
