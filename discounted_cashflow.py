@@ -1,5 +1,6 @@
 import yfinance as yf
 import math
+import config
 
 millnames = ['',' Thousand',' Million',' Billion',' Trillion']
 
@@ -65,8 +66,8 @@ def value_range(intrinsic_val_10cent, intrinsic_val_15cent, cash_assets):
     """Build a discounted value range and include cash on hand."""
     lower_value_inc_cash = intrinsic_val_10cent + cash_assets
     upper_value_inc_cash = intrinsic_val_15cent + cash_assets
-    lower_value_mos = lower_value_inc_cash * 0.7
-    upper_value_mos = upper_value_inc_cash * 0.7
+    lower_value_mos = lower_value_inc_cash * (1 - config.MARGIN_OF_SAFETY)
+    upper_value_mos = upper_value_inc_cash * (1 - config.MARGIN_OF_SAFETY)
     return lower_value_mos, upper_value_mos
 
 

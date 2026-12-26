@@ -12,7 +12,7 @@ Setup is complete:
 
 ## Start here next session
 
-1. `/autoship 1`: test harness and the single `MARGIN_OF_SAFETY = 0.30` setting. Every later fix relies on it for regression tests.
+1. Done: #1, the test harness and the single `MARGIN_OF_SAFETY = 0.30` setting. Every later fix relies on it for regression tests.
 2. Then the bugs, **#2–#6**. #4–#6 are maths bugs that distort current scan results (dividends carry over between stocks, CAPM sign reversed, Graham units), so **don't trust scan output until they're merged**.
 3. Then continue in issue order, checking each issue's "Depends on" line first.
 

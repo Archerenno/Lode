@@ -1,0 +1,29 @@
+import benjamin_graham as bg
+
+# Zero growth and a 4.4% AAA yield, so the formula reduces to
+#   value     = 2 * (8.5 + 2*0) * 4.4 / 4.4 = 17.00
+#   buy price = 17.00 * (1 - 0.30)          = 11.90
+
+
+def run(price):
+    return bg.run("X", AAA_bond_yield=4.4, curr_price=price, ttm_eps=2,
+                  expected_1y_growth=0)
+
+
+def test_passes_just_below_the_buy_price():
+    assert run(11.89) == 1
+
+
+def test_fails_just_above_the_buy_price():
+    assert run(11.91) == 0
+
+
+def test_value_scales_down_with_a_higher_bond_yield():
+    # Doubling the yield to 8.8% halves the value to 8.50, buy price 5.95.
+    assert bg.run("X", 8.8, 5.94, 2, 0) == 1
+    assert bg.run("X", 8.8, 5.96, 2, 0) == 0
+
+
+def test_missing_data_fails():
+    assert bg.run("X", 4.4, None, 2, 0) == 0
+    assert bg.run("X", 4.4, 1.0, None, 0) == 0

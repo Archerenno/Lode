@@ -1,4 +1,5 @@
 import yfinance as yf
+import config
 
 
 def get_stock_data(ticker_symbol, treasury_10yr):
@@ -44,7 +45,7 @@ def calc_value(avg_div_growth, wacc, last_dividend):
     """Calculate the dividend discount value with a margin of safety."""
     next_year_div = last_dividend * (1 + avg_div_growth)
     value = next_year_div / (wacc - avg_div_growth)
-    value_mos_adjusted = value * 0.7
+    value_mos_adjusted = value * (1 - config.MARGIN_OF_SAFETY)
     return value_mos_adjusted
 
 

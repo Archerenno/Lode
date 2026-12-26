@@ -1,4 +1,5 @@
 import yfinance as yf
+import config
 
 
 def calc_intrinsic_val(ttm_eps, expected_1y_growth, trailing_PE):
@@ -12,7 +13,7 @@ def calc_intrinsic_val(ttm_eps, expected_1y_growth, trailing_PE):
     for i in range(1, 10):
         share_value_10yrs *= 0.85
     intrinsic_val = share_value_10yrs
-    intrinsic_val_mos = intrinsic_val * 0.7
+    intrinsic_val_mos = intrinsic_val * (1 - config.MARGIN_OF_SAFETY)
     return intrinsic_val_mos
 
 
