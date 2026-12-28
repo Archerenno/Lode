@@ -11,8 +11,8 @@ Known follow-ups that have no GitHub issue yet.
   From reading the yfinance 1.9.0 source, not seen happening: `info` merges two
   Yahoo requests, so if one fails quietly the yield could come from the other,
   possibly in a different unit.
-- A NaN growth estimate passes the Peter Lynch and InvestingPH models, because
-  every comparison with NaN is false and both fall through to a pass.
+- A NaN growth estimate passes the Benjamin Graham and InvestingPH models,
+  because every comparison with NaN is false and both fall through to a pass.
   `inputs.is_positive_number` is not the fix as it stands, since negative growth
   is a valid estimate.
 - The discounted cash flow model crashes with `ZeroDivisionError` when a stock's

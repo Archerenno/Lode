@@ -21,7 +21,7 @@ Now Lynch, InvestingPH and Investing with Tom each ask the same question first: 
 Lynch adds growth and dividend yield, then divides by P/E. A stock with no yield used to fail outright. It now counts as yielding 0% and is judged on growth alone. The yield is also no longer multiplied by 100, on the belief that Yahoo already sends a percentage. **That belief is not verified** (§5.1).
 
 ### 2.3 Compared with the plan
-The code matches the plan, with no divergence. Criteria 1, 2, 3 and 5 are met and covered by automated tests (104 pass). Criterion 4 is not met: the code was changed, but the check against a real ticker that the criterion asks for has not succeeded.
+The code matches the plan, with no divergence. Criteria 1, 2, 3 and 5 are met and covered by automated tests (112 pass). Criterion 4 is not met: the code was changed, but the check against a real ticker that the criterion asks for has not succeeded.
 
 ## 3. Design decisions
 
@@ -55,7 +55,7 @@ The Yahoo hosts were allowed for the cloud session on 2026-12-28, and the check 
 The evidence is therefore indirect: yfinance copies Yahoo's value without rescaling it, and two third-party reports from older versions (0.2.66 and 1.2.0) show percentages. The reviewer could not open those reports. The automated tests show only that the code treats the number as a percentage, not that Yahoo sends one. Row 7 is the only thing that can settle it, and it has to run from a connection Yahoo answers, such as your laptop.
 
 ### 5.2 Found but not fixed
-A growth estimate of NaN ("not a number") passes both Lynch and InvestingPH, because every comparison with NaN is false and both fall through to a pass. It existed before this PR and is outside issue #3. It is worth a follow-up, since it produces a false pass.
+A growth estimate of NaN ("not a number") passes both Benjamin Graham and InvestingPH, because every comparison with NaN is false and both fall through to a pass. Lynch fails such a stock. It existed before this PR and is outside issue #3. It is worth a follow-up, since it produces a false pass.
 
 ## 6. Docs updated
 - `README.md`: explains how missing earnings and missing yields are scored, and lists `inputs.py`.
@@ -77,7 +77,7 @@ Set up as in `docs/TESTING_AND_EVALUATION.md` and run from the repo root. On Win
 | 5. The code reads a yield of 2.27 as 2.27%, so a stock with 5% growth and P/E 25 fails Lynch (offline, made-up stock). This does not show which unit Yahoo sends; row 7 does | `python -c "import peter_lynch as p; from types import SimpleNamespace as N; p.yf = N(Ticker=lambda s: N(info={'dividendYield': 2.27})); print(p.run('X', 0.05, 25, 2))"` | Exits 0 and prints `0` (it was `1` when the yield was multiplied by 100) | cli | pending |
 | 6. The whole analysis finishes and scores a stock with a P/E of 0, and one with negative earnings (offline, made-up stock) | `python -c "import master; from types import SimpleNamespace as N; s = lambda pe, eps: N(ticker='X.NZ', info={'shortName': 'Test Co', 'currentPrice': 5, 'trailingEps': eps, 'trailingPE': pe, 'dividendYield': 2.0}, dividends={}, history=lambda period: N(empty=False), get_cashflow=lambda **k: {}, get_growth_estimates=lambda **k: {'stockTrend': {'+1y': 0.15}}); f = lambda *a: (setattr(master.yf, 'Ticker', lambda t: s(*a)), master.run_analysis_one_stock(s(*a), 0.10, 4.4))[1]; print(f(10, 2)); print(f(0, 2)); print(f(-10, -2))"` | Exits 0 with no traceback. The three printed lists are `['X.NZ', 'Test Co', 4]` (usable values), `['X.NZ', 'Test Co', 1]` (P/E of 0) and `['X.NZ', 'Test Co', 0]` (negative earnings), each after a `Value Score for X.NZ:` line with the same score | cli | pending |
 | 7. Yahoo sends `dividendYield` as a percentage (needs Yahoo Finance) | `python -c "import yfinance as yf; print('yfinance', yf.__version__); f = lambda i: (i.get('dividendYield'), i.get('dividendRate'), i.get('currentPrice')); [print(s, 'dividendYield', y, 'dividendRate', r, 'currentPrice', p, 'expected yield', round(100 * r / p, 2) if r and p else None) for s in ['KO', 'AAPL', 'SPK.NZ'] for y, r, p in [f(yf.Ticker(s).info)]]"` | For all three stocks the values are present, and `dividendYield` is close to `expected yield`, which is `100 * dividendRate / currentPrice`. KO is about 2 to 3. A KO value near 0.02 is a **fail**: the yield is a fraction and the code is wrong. If every value is `None`, or there is a 401, 429 or rate limit error, the row **could not be checked**; that is not a pass. Try again later or from another connection | cli | pending |
-| 8. The full test suite passes (offline) | `python -m pytest` | Exits 0; the last line says `104 passed` | cli | pending |
+| 8. The full test suite passes (offline) | `python -m pytest` | Exits 0; the last line says `112 passed` | cli | pending |
 
 ### Verification run
 - Skipped (cloud run (Verify runs on the laptop through /autoship-land))
