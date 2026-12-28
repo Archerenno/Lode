@@ -13,8 +13,9 @@ Known follow-ups that have no GitHub issue yet.
   possibly in a different unit.
 - A NaN growth estimate passes the Benjamin Graham and InvestingPH models,
   because every comparison with NaN is false and both fall through to a pass.
-  `inputs.is_positive_number` is not the fix as it stands, since negative growth
-  is a valid estimate.
+  Peter Lynch already fails such a stock with `inputs.is_finite_number`, and the
+  same check would fix these two. Don't use `is_positive_number`, since negative
+  growth is a valid estimate.
 - The discounted cash flow model crashes with `ZeroDivisionError` when a stock's
   free cash flow is exactly 0 (`market_cap/free_cash_flow` in
   `discounted_cashflow.run`). This would stop a full market scan.

@@ -1,11 +1,11 @@
 # PR #35: fail the P/E-based models on unusable earnings or P/E
 
-Issue #3. Plan: `plan/issue-3-lynch-pe-guard.md`. Reviewed at c0a8912, approved after 1 round.
+Issue #3. Plan: `plan/issue-3-lynch-pe-guard.md`. Approved at c0a8912, declined by the thorough review (§2.4), then fixed and approved at b8a473d.
 
 ## 1. Criticality
 Criticality: med
 
-- Technical risk: med. Acceptance criterion 4 (the unit of Yahoo's dividend yield) is not verified and no automated test can cover it, and the change touches three models plus the main script. If the unit is wrong, dividend payers get too little credit in one of six checks, so some good stocks lose a point (§4.1). Nothing is stored except result files that a new scan recreates, so reverting the PR and scanning again puts everything right.
+- Technical risk: med. Acceptance criterion 4 (the unit of Yahoo's dividend yield) is not verified and no automated test can cover it, and the change touches three models plus the main script. It also needed more than one review round, because the first version let a stock with an unusable growth estimate pass Lynch (§2.4, now fixed and tested). If the unit is wrong, dividend payers get too little credit in one of six checks, so some good stocks lose a point (§4.1). Nothing is stored except result files that a new scan recreates, so reverting the PR and scanning again puts everything right.
 - Design decisions: med. The change is contained but affects a core part, the score: dividend payers no longer pass Lynch almost automatically (§3.1), a stock without usable earnings fails three checks (§3.2), and one without a dividend can now pass Lynch (§3.3). Users will see different scores, but the six checks and how they add up are the same.
 - Considered higher: high on the design axis, for "a core rule that users rely on changes". It doesn't apply because these fixes bring Lynch back to the published ratio in the issue instead of adopting a new rule. High technical risk doesn't apply either, because a revert undoes everything.
 - Criteria resting only on testing-table rows: 7
@@ -21,7 +21,12 @@ Now Lynch, InvestingPH and Investing with Tom each ask the same question first: 
 Lynch adds growth and dividend yield, then divides by P/E. A stock with no yield used to fail outright. It now counts as yielding 0% and is judged on growth alone. The yield is also no longer multiplied by 100, on the belief that Yahoo already sends a percentage. **That belief is not verified** (§5.1).
 
 ### 2.3 Compared with the plan
-The code matches the plan, with no divergence. Criteria 1, 2, 3 and 5 are met and covered by automated tests (112 pass). Criterion 4 is not met: the code was changed, but the check against a real ticker that the criterion asks for has not succeeded.
+The code matches the plan, with one addition from review: Lynch also fails a stock whose growth estimate is not a finite number. Criteria 1, 2, 3 and 5 are met and covered by automated tests (112 pass). Criterion 4 is not met: the code was changed, but the check against a real ticker that the criterion asks for has not succeeded.
+
+### 2.4 What the review caught
+The first version of this PR introduced a false pass. Failing every stock with no yield had been hiding another problem: when the growth estimate is NaN ("not a number"), every comparison is false and Lynch's last branch is a pass. Once a missing yield counted as 0%, a stock with no dividend and a NaN growth estimate passed, where it failed before the PR.
+
+Lynch now fails any stock whose growth estimate is not a finite number, whether or not it pays a dividend. Dividend payers with a NaN estimate passed even before this PR, so that older false pass is gone too. Zero and negative growth are real estimates and are still scored. Tests cover each of these cases.
 
 ## 3. Design decisions
 
@@ -34,7 +39,7 @@ A loss-making stock scores 0 on the three checks, and the results file doesn't s
 The planner also assumed (`ASSUMED:`) that missing, zero or negative earnings fail a stock even when Yahoo gives a positive P/E. Such data contradicts itself, and failing is the cautious reading. A stock with a real P/E but a gap in Yahoo's earnings field could pass Lynch before and can't now.
 
 ### 3.3 Growth stocks without a dividend can pass Lynch
-Before, a stock with no yield always failed Lynch, whatever its growth. Now 15% growth at a P/E of 10 passes. The issue asked for this.
+Before, a stock with no yield always failed Lynch, whatever its growth. Now 15% growth at a P/E of 10 passes. The issue asked for this. It applies only when there is a usable growth estimate, since growth is then all there is to judge (§2.4).
 
 ## 4. Technical notes
 
@@ -50,17 +55,17 @@ In the yfinance 1.9.0 source, stock details are merged from two Yahoo requests. 
 ## 5. Before you decide to merge
 
 ### 5.1 Criterion 4 is outstanding
-The Yahoo hosts were allowed for the cloud session on 2026-12-28, and the check was tried twice with yfinance 1.9.0, then once more with the row 7 command while writing this summary. Each time Yahoo refused the requests (HTTP 429 for the crumb, 401 for the data) and every field came back as `None`. This neither confirms nor contradicts the change.
+The Yahoo hosts were allowed for the cloud session on 2026-12-28, and the check was tried twice with yfinance 1.9.0, then once more with the row 7 command while writing the first version of this summary. Each time Yahoo refused the requests (HTTP 429 for the crumb, 401 for the data) and every field came back as `None`. This neither confirms nor contradicts the change.
 
 The evidence is therefore indirect: yfinance copies Yahoo's value without rescaling it, and two third-party reports from older versions (0.2.66 and 1.2.0) show percentages. The reviewer could not open those reports. The automated tests show only that the code treats the number as a percentage, not that Yahoo sends one. Row 7 is the only thing that can settle it, and it has to run from a connection Yahoo answers, such as your laptop.
 
 ### 5.2 Found but not fixed
-A growth estimate of NaN ("not a number") passes both Benjamin Graham and InvestingPH, because every comparison with NaN is false and both fall through to a pass. Lynch fails such a stock. It existed before this PR and is outside issue #3. It is worth a follow-up, since it produces a false pass.
+A NaN growth estimate still passes Benjamin Graham and InvestingPH, for the reason in §2.4, so such a stock can gain up to two points it hasn't earned. Both behaved this way before this PR, and growth estimates are outside issue #3. It is worth a follow-up; the check now used in Lynch would fix both.
 
 ## 6. Docs updated
-- `README.md`: explains how missing earnings and missing yields are scored, and lists `inputs.py`.
-- `docs/TODO.md`: records the unverified dividend unit and the NaN growth pass.
-- `docs/manual-tests/unusable-earnings-and-dividend-yield.md`: new, rows 1 to 7 below.
+- `README.md`: explains how missing earnings, missing yields and unusable growth estimates are scored, and lists `inputs.py`.
+- `docs/TODO.md`: records the unverified dividend unit and the NaN growth pass in Benjamin Graham and InvestingPH.
+- `docs/manual-tests/unusable-earnings-and-dividend-yield.md`: new, rows 1 to 8 below.
 - `docs/manual-tests/margin-of-safety-and-test-suite.md`: the test suite row had a fixed count of 42, which this branch makes wrong.
 - The plan and the PR description: both said Yahoo was blocked, which is no longer why the check is outstanding.
 
@@ -77,7 +82,8 @@ Set up as in `docs/TESTING_AND_EVALUATION.md` and run from the repo root. On Win
 | 5. The code reads a yield of 2.27 as 2.27%, so a stock with 5% growth and P/E 25 fails Lynch (offline, made-up stock). This does not show which unit Yahoo sends; row 7 does | `python -c "import peter_lynch as p; from types import SimpleNamespace as N; p.yf = N(Ticker=lambda s: N(info={'dividendYield': 2.27})); print(p.run('X', 0.05, 25, 2))"` | Exits 0 and prints `0` (it was `1` when the yield was multiplied by 100) | cli | pending |
 | 6. The whole analysis finishes and scores a stock with a P/E of 0, and one with negative earnings (offline, made-up stock) | `python -c "import master; from types import SimpleNamespace as N; s = lambda pe, eps: N(ticker='X.NZ', info={'shortName': 'Test Co', 'currentPrice': 5, 'trailingEps': eps, 'trailingPE': pe, 'dividendYield': 2.0}, dividends={}, history=lambda period: N(empty=False), get_cashflow=lambda **k: {}, get_growth_estimates=lambda **k: {'stockTrend': {'+1y': 0.15}}); f = lambda *a: (setattr(master.yf, 'Ticker', lambda t: s(*a)), master.run_analysis_one_stock(s(*a), 0.10, 4.4))[1]; print(f(10, 2)); print(f(0, 2)); print(f(-10, -2))"` | Exits 0 with no traceback. The three printed lists are `['X.NZ', 'Test Co', 4]` (usable values), `['X.NZ', 'Test Co', 1]` (P/E of 0) and `['X.NZ', 'Test Co', 0]` (negative earnings), each after a `Value Score for X.NZ:` line with the same score | cli | pending |
 | 7. Yahoo sends `dividendYield` as a percentage (needs Yahoo Finance) | `python -c "import yfinance as yf; print('yfinance', yf.__version__); f = lambda i: (i.get('dividendYield'), i.get('dividendRate'), i.get('currentPrice')); [print(s, 'dividendYield', y, 'dividendRate', r, 'currentPrice', p, 'expected yield', round(100 * r / p, 2) if r and p else None) for s in ['KO', 'AAPL', 'SPK.NZ'] for y, r, p in [f(yf.Ticker(s).info)]]"` | For all three stocks the values are present, and `dividendYield` is close to `expected yield`, which is `100 * dividendRate / currentPrice`. KO is about 2 to 3. A KO value near 0.02 is a **fail**: the yield is a fraction and the code is wrong. If every value is `None`, or there is a 401, 429 or rate limit error, the row **could not be checked**; that is not a pass. Try again later or from another connection | cli | pending |
-| 8. The full test suite passes (offline) | `python -m pytest` | Exits 0; the last line says `112 passed` | cli | pending |
+| 8. A stock whose growth estimate is NaN, missing or infinite fails Lynch, with or without a dividend, while negative growth is still scored: -5% growth with a 20% yield at P/E 10 passes (offline, made-up stock) | `python -c "import peter_lynch as p; from types import SimpleNamespace as N; f = lambda g, info: (setattr(p, 'yf', N(Ticker=lambda s: N(info=info))), p.run('X', g, 10, 2))[1]; bad = [float('nan'), None, float('inf')]; print([f(g, {}) for g in bad], [f(g, {'dividendYield': 2.0}) for g in bad], f(-0.05, {'dividendYield': 20.0}))"` | Exits 0 and prints `[0, 0, 0] [0, 0, 0] 1` | cli | pending |
+| 9. The full test suite passes (offline) | `python -m pytest` | Exits 0; the last line says `112 passed` | cli | pending |
 
 ### Verification run
 - Skipped (cloud run (Verify runs on the laptop through /autoship-land))
