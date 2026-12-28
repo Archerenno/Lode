@@ -1,5 +1,5 @@
 import yfinance as yf
-from inputs import is_positive_number
+from inputs import is_finite_number, is_positive_number
 
 def get_stock_data(ticker_symbol):
     stock = yf.Ticker(ticker_symbol)
@@ -28,8 +28,14 @@ def peter_lynch_val(exp_growth, div_yield, PE_ratio):
     
 
 def run(ticker, expected_1y_growth, trailing_PE, ttm_eps):
-    """Run the Lynch screen. No positive earnings and P/E is a fail."""
+    """Run the Lynch screen.
+
+    No positive earnings and P/E, or no finite growth estimate, is a fail.
+    """
     if not (is_positive_number(ttm_eps) and is_positive_number(trailing_PE)):
+        return 0
+    # Growth may be zero or negative, but NaN would fall through to a pass.
+    if not is_finite_number(expected_1y_growth):
         return 0
     div_yield = get_stock_data(ticker)
     pl_expected_1y_growth = 100 * expected_1y_growth

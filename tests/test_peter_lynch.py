@@ -41,3 +41,31 @@ def test_missing_dividend_yield_counts_as_zero(fake_market, info):
     fake_market("X", info=info)
     assert pl.run("X", 0.15, 10, 2) == 1  # 15 / 10 = 1.5 on growth alone
     assert pl.run("X", 0.14, 10, 2) == 0
+
+
+# Without a finite growth estimate there is nothing to judge, so it fails.
+@pytest.mark.parametrize("info", [
+    {},
+    {"dividendYield": None},
+    {"dividendYield": 2.0},
+])
+def test_nan_growth_fails(fake_market, info):
+    fake_market("X", info=info)
+    assert pl.run("X", float("nan"), 10, 2) == 0
+
+
+@pytest.mark.parametrize("growth", [None, float("inf"), float("-inf")])
+def test_non_finite_growth_fails(fake_market, growth):
+    fake_market("X", info={"dividendYield": 2.0})
+    assert pl.run("X", growth, 10, 2) == 0
+
+
+# Zero and negative growth are real estimates: the yield can still carry them.
+@pytest.mark.parametrize("growth, dividend_yield", [
+    (0.0, 15.0),    # (0 + 15) / 10 = 1.5
+    (-0.05, 20.0),  # (-5 + 20) / 10 = 1.5
+])
+def test_zero_and_negative_growth_are_scored(fake_market, growth,
+                                             dividend_yield):
+    fake_market("X", info={"dividendYield": dividend_yield})
+    assert pl.run("X", growth, 10, 2) == 1
