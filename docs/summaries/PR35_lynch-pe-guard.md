@@ -90,3 +90,12 @@ Set up as in `docs/TESTING_AND_EVALUATION.md` and run from the repo root. On Win
 
 ## 8. Ready to merge? / Suggested further changes?
 Not yet. The code is approved and I suggest no code changes, but run row 7 first. If it passes, criterion 4 is met and the PR is ready: remove the first entry in `docs/TODO.md`. If KO shows about 0.02, send it back to restore the conversion to a percentage. If Yahoo refuses again, criterion 4 stays unverified, and merging means accepting the risk in §4.1.
+
+## Cloud handoff
+Issue: #3
+PR: #35
+Branch: feat/issue-3-lynch-pe-guard
+Base: dev
+Plan: plan/issue-3-lynch-pe-guard.md
+Reviewed: b5fa0ec02c5f5a5488dec9fe4071a803bfc8fa88
+Needs Verify: 7
