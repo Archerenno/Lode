@@ -32,18 +32,23 @@ From the issue, word for word:
 
 ## dividendYield units
 
-Criterion 4 is **not complete**: no check against a real ticker was run, because
-Yahoo Finance is blocked in the build environment. The change rests on:
+Criterion 4 is **not complete**: `dividendYield` has not been checked against a
+real ticker. Yahoo Finance was allowed for the cloud session on 2026-12-28 and the check was
+tried with yfinance 1.9.0, but Yahoo refused the requests (HTTP 429 for the
+crumb, 401 for the data), so every field came back as `None`. That neither
+confirms nor contradicts the change. The change
+rests on:
 
 - yfinance 1.9.0 (installed from `yfinance>=1.8.0`) does not rescale the field.
   `scrapers/quote.py`, `_fetch_info`, copies Yahoo's value into `info`.
-- Third-party reports of live values from yfinance 0.2.66 and 1.2.0 show a
+- Third-party reports (the reviewer could not open them) of live values from yfinance 0.2.66 and 1.2.0 show a
   percentage: SPY 0.99 beside `yield` 0.0099
   (https://github.com/Fincept-Corporation/FinceptTerminal/issues/405), and AAPL
   0.32 and KO 2.27 beside `trailingAnnualDividendYield` 0.0031 and 0.0222
   (https://github.com/jayrav13/tenor-tui/issues/63).
 
-To settle it, run this where Yahoo Finance is reachable:
+To settle it, run this where Yahoo Finance answers. All-`None` output or a 401 or
+429 means it could not be checked, not that it passed:
 
 ```
 python -c "
