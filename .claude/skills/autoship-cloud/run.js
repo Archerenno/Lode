@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // One command: build issues in cloud sessions, then finish each one with a local agent.
-//   node .claude/skills/autoship-cloud/run.js 12 14 [--verify] [--max 3] [--hours 4] [--no-wait]
+//   node .claude/skills/autoship-cloud/run.js 12 14 [--skip-verify] [--max 3] [--hours 4] [--no-wait]
 //   node .claude/skills/autoship-cloud/run.js --backlog [--max <n>|steady|speed]
 // --backlog takes no issues: it keeps picking up ready ones by itself until stopped.
+// Every PR is tested on this computer (Verify) before it merges or goes to the human. --skip-verify
+// turns that off for the run.
 // Only works where the committed .claude/workflow.md says "- Backlog: on".
 // Usually started from a Claude chat with /autoship-run or /work-backlog, which also use these:
 //   run.js --next         wait until something needs the human, then print the news
@@ -11,6 +13,9 @@
 // --max also takes steady (spread the week's usage allowance) or speed (fill every
 // 5-hour window). Both adjust the number as they go: see pace.js.
 //   run.js --approve 12   merge a high or critical PR the human has just approved
+//   run.js --change 12    send an issue's PR back to the cloud. The request is read from stdin.
+//                         Always a new session, working from the branch: the PR may have been
+//                         built on the laptop, or by a session nobody can find any more.
 // While the cloud works, this only polls GitHub, so it uses almost no memory. Local
 // agents run one at a time and exit when done. All progress is in the issues' status
 // labels: stop it any time and rerun it. It waits for issues that need the human and
@@ -24,12 +29,13 @@ const { parseUsage, createPace, START } = require('./pace.js');
 
 const args = process.argv.slice(2);
 const issues = [];
-let verify = false, max = START, mode = null, hours = 4, wait = true, backlog = false;
-const usage = 'usage: node .claude/skills/autoship-cloud/run.js <issue> [issue ...] | --backlog [--verify] [--max <n>|steady|speed] [--hours 4] [--no-wait]\n       run.js --next | --add <issue> | --approve <issue> | --max <n>|steady|speed';
+let verify = true, max = START, mode = null, hours = 4, wait = true, backlog = false;
+const usage = 'usage: node .claude/skills/autoship-cloud/run.js <issue> [issue ...] | --backlog [--skip-verify] [--max <n>|steady|speed] [--hours 4] [--no-wait]\n       run.js --next | --add <issue> | --approve <issue> | --change <issue> (request on stdin) | --max <n>|steady|speed';
 const die = (m) => { console.error(m); process.exit(1); };
 const testing = !!process.env.AUTOSHIP_TEST; // a script that stands in for gh, git and claude
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const POLL = testing ? 5 : 60000;
+const QUIET = testing ? Number(process.env.AUTOSHIP_QUIET) || Infinity : 45 * 60e3; // a build this quiet may be stuck
 
 // --- files shared by the run and the commands that talk to it (not committed)
 const DIR = path.join(testing ? path.dirname(process.env.AUTOSHIP_DB) : '.claude', 'state');
@@ -40,7 +46,7 @@ const alive = (pid) => { try { return !!pid && (process.kill(pid, 0), true); } c
 const lock = () => { try { return JSON.parse(readFile(LOCK)); } catch { return {}; } };
 
 if (args[0] === '--window') { // the small window opened by launch(): it gives claude a terminal
-  const r = spawnSync('claude', ['--cloud', args[1]], { stdio: 'inherit' });
+  const r = spawnSync('claude', ['--cloud', readFile(args[1])], { stdio: 'inherit' });
   fs.writeFileSync(args[2], String(r.error ? 1 : r.status));
   process.exit(0);
 }
@@ -49,6 +55,17 @@ if (args[0] === '--add' || args[0] === '--approve') {
   if (!n) die(usage);
   if (!alive(lock().pid)) die('No run is active here. Start one with: run.js ' + n);
   fs.appendFileSync(INBOX, args[0].slice(2) + ' ' + n + '\n');
+  console.log('Passed on. The run picks it up within a minute.');
+  process.exit(0);
+}
+if (args[0] === '--change') {
+  const n = Number((args[1] || '').replace('#', ''));
+  if (!n || args.length !== 2 || process.stdin.isTTY) die(usage);
+  const text = fs.readFileSync(0, 'utf8').trim();
+  if (!text) die('Say what to change, on stdin.');
+  if (text.length > 8000) die('That request is too long for a prompt (8000 characters at most). Put the detail in a PR comment and refer to it.');
+  if (!alive(lock().pid)) die('No run is active here. Start one with: run.js ' + n + ', then send the change.');
+  fs.appendFileSync(INBOX, 'change ' + n + ' ' + JSON.stringify(text) + '\n'); // JSON keeps it on one line
   console.log('Passed on. The run picks it up within a minute.');
   process.exit(0);
 }
@@ -80,7 +97,8 @@ async function next() { // lines starting "* " are the ones worth interrupting t
 
 function main() {
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--verify') verify = true;
+  if (args[i] === '--skip-verify') verify = false;
+  else if (args[i] === '--verify') verify = true; // the default. Kept for old habits
   else if (args[i] === '--backlog') backlog = true;
   else if (args[i] === '--no-wait') wait = false;
   else if (args[i] === '--max') { if (/^(steady|speed)$/.test(args[i + 1])) mode = args[++i]; else max = Number(args[++i]); }
@@ -141,7 +159,7 @@ saveLock(orphan, old.localSince); // last: --next reads the log as soon as it se
 
 // --- the tracker
 // One list per round holds every open issue, so following many costs no more than following one.
-const FIELDS = 'number,title,body,state,stateReason,labels';
+const FIELDS = 'number,title,body,state,stateReason,labels,updatedAt';
 let open = new Map();
 const closed = new Map(); // finished issues, which stay finished
 const refresh = () => { open = new Map(JSON.parse(gh('issue', 'list', '--state', 'open', '--limit', '1000', '--json', FIELDS + ',author')).map((i) => [i.number, i])); };
@@ -173,6 +191,29 @@ function unmet(i) { // null: no "Depends on:" line. Otherwise the open dependenc
   });
 }
 
+// This account's own comments, oldest first. Anyone can comment on a public repo, and what these say reaches the chat.
+const comments = (n) => JSON.parse(gh('issue', 'view', String(n), '--json', 'comments')).comments.filter((c) => c.viewerDidAuthor);
+function question(n) { // what a blocked cloud session asked, if that is why it stopped
+  const last = comments(n).pop(), m = last && /^Question:\s*([^]+)/.exec(last.body.replace(/\r/g, '').split('\n\n---\n')[0]);
+  return m && m[1].replace(/\s+/g, ' ').trim().slice(0, 1000);
+}
+function checkQuiet(n, it) { // labels can't show that a session is waiting for an answer or has died, so look for signs of life
+  const now = Date.now();
+  if (now < (it.look || it.launched + QUIET)) return;
+  const own = comments(n), ref = 'feat/issue-' + n + '-*';
+  git('fetch', '-q', 'origin', '+refs/heads/' + ref + ':refs/remotes/origin/' + ref);
+  const [when, ...message] = git('log', '-1', '--format=%ct%n%B', '--glob=refs/remotes/origin/' + ref).stdout.split('\n');
+  const signs = own.map((c) => ({ at: Date.parse(c.createdAt), text: c.body })).concat({ at: Number(when) * 1000, text: message.join('\n') });
+  const active = Math.max(it.launched, ...signs.map((x) => x.at));
+  if (now - active < QUIET) { it.look = active + QUIET; return; }
+  it.look = now + QUIET;
+  if (it.warned === active) return; // once for each quiet spell
+  it.warned = active;
+  // A change runs in a new session, so a link from before it was sent is the wrong one.
+  const link = signs.filter((x) => x.at >= (it.sent || 0)).sort((a, b) => b.at - a.at).map((x) => (/https:\/\/claude\.ai\/code\/session_\w+/.exec(x.text) || [])[0]).find(Boolean);
+  say('#' + n + ' MAY NEED YOU: no commits or comments for ' + Math.round((now - active) / 60e3) + ' min. It may be waiting for an answer, or just busy. Its session: ' + (link || 'not posted, so look for it at https://claude.ai/code'), true);
+}
+
 // --- work
 const items = new Map(); // issue number -> { note, state, launched, tried: Set, status, epic }
 // state: moving, you (needs the human), held (waits for another issue) or final
@@ -189,26 +230,32 @@ const live = (n) => items.has(n) && (items.get(n).state === 'moving' || (wait &&
 function cloud(prompt) {
   if (terminal || testing) return run('claude', ['--cloud', prompt], { stdio: 'inherit' }).status;
   // claude --cloud needs a terminal and a Claude chat doesn't give us one, so open a small window.
-  const result = path.resolve(at('autoship-window')), quote = (s) => '"' + s + '"';
+  // The prompt goes in a file: it can hold the human's own words, which cmd.exe would try to interpret.
+  const ask = path.resolve(at('autoship-prompt')), result = path.resolve(at('autoship-window')), quote = (s) => '"' + s + '"';
   fs.rmSync(result, { force: true });
-  spawnSync('cmd.exe', ['/d', '/s', '/c', quote(['start', '"autoship"', '/min', '/wait', quote(process.execPath), quote(__filename), '--window', quote(prompt), quote(result)].join(' '))],
+  fs.writeFileSync(ask, prompt);
+  spawnSync('cmd.exe', ['/d', '/s', '/c', quote(['start', '"autoship"', '/min', '/wait', quote(process.execPath), quote(__filename), '--window', quote(ask), quote(result)].join(' '))],
     { windowsVerbatimArguments: true, timeout: 180000 });
   return readFile(result) === '0' ? 0 : 1;
 }
 
-function launch(i) {
+function launch(i, change) {
   const n = i.number, it = items.get(n), before = labelsOf(i).find((l) => l.startsWith('status:')) || 'status:brief';
   // Claimed here, so nothing else starts it. --resume tells the session the claim is its own.
   setStatus(i, 'status:cloud');
-  const prompt = 'Read .claude/skills/autoship-cloud/SKILL.md and follow it. ARGUMENTS: ' + n + ' --resume';
+  const prompt = 'Read .claude/skills/autoship-cloud/SKILL.md and follow it. ARGUMENTS: ' + n + ' --resume' + (change ? ' --change\n\nThe human asks for this change:\n' + change : '');
   if (cloud(prompt) !== 0) {
-    gh('issue', 'edit', String(n), '--add-label', before, '--remove-label', 'status:cloud');
+    // "built" would get it merged without the change the human asked for.
+    const back = change && before === 'status:built' ? 'status:blocked' : before;
+    gh('issue', 'edit', String(n), '--add-label', back, '--remove-label', 'status:cloud');
     it.failed = true;
+    if (change) { say('#' + n + ' NEEDS YOU: could not start a cloud session, so the change was not sent. Send it again', true); return false; }
     return note(n, 'could not start a cloud session. Run this in a terminal to see why: claude --cloud "' + prompt + '"', 'you');
   }
   it.status = 'cloud';
-  it.launched = Date.now();
-  return note(n, 'building in the cloud: ' + i.title);
+  it.launched = it.sent = Date.now();
+  it.look = 0;
+  return note(n, 'building in the cloud: ' + (change ? 'your change to ' : '') + i.title);
 }
 
 let local = null; // the one local agent that may be running
@@ -217,7 +264,7 @@ function handOff(n, kind, prompt, why, agent = 'orchestrator') {
   const it = items.get(n);
   if (it.tried.has(kind)) return false;
   it.tried.add(kind);
-  queue.push({ n, prompt, why, agent });
+  queue.push({ n, kind, prompt, why, agent });
   note(n, 'waiting for the local agent: ' + why);
   return true;
 }
@@ -241,8 +288,12 @@ const busyLocally = (n) => (local && local.n === n) || queue.some((j) => j.n ===
 function step(n) { // looks at one issue; returns true while it is still moving
   const it = items.get(n);
   if (busyLocally(n)) return true;
-  if (it.state === 'final') return false;
+  if (it.state === 'final' && !it.change) return false;
   const i = view(n), labels = labelsOf(i), has = (s) => labels.includes('status:' + s);
+  if (it.change && (i.state === 'CLOSED' || labels.includes('epic'))) {
+    it.change = null;
+    say('#' + n + ' NEEDS YOU: the change was not sent, because this ' + (i.state === 'CLOSED' ? 'is already closed. It needs a new issue' : 'is an epic. Send it to one of its tasks'), true);
+  }
   if (i.state === 'CLOSED') return note(n, isDone(i) ? 'done' : 'closed as not planned', 'final');
 
   // The label can also be changed by the human, or by a chat acting for them.
@@ -250,9 +301,19 @@ function step(n) { // looks at one issue; returns true while it is still moving
   if (status !== was) {
     it.status = status;
     if (status === 'built') it.tried.delete('land');          // built again after changes
-    if (status === 'cloud') it.launched = Date.now();
+    it.asked = undefined;
+    // Already building when this run started: count from its last activity, not from now.
+    if (status === 'cloud') { it.launched = (was === null && Date.parse(i.updatedAt)) || Date.now(); it.look = 0; }
     if (status === 'brief' && was !== 'cloud') it.launched = 0; // sent back to the start
   }
+
+  // Before anything that could merge it. It doesn't wait for a free slot: the human asked for it now.
+  if (it.change && !has('cloud')) {
+    const change = it.change;
+    it.change = null; it.failed = false;
+    return launch(i, change);
+  }
+  if (it.change && !it.held) { it.held = true; say('#' + n + ' is still building, so the change goes in when that build ends', true); }
 
   if (labels.includes('epic')) {
     const scope = line(i.body, 'Scope'), slug = line(i.body, 'Epic slug') || (/plan\/epics\/([^/]+)\//.exec(scope || '') || [])[1];
@@ -275,14 +336,18 @@ function step(n) { // looks at one issue; returns true while it is still moving
   if (has('cloud')) {
     it.launched = it.launched || Date.now(); // started by an earlier run: watch it
     if (Date.now() - it.launched > hours * 3600e3) return note(n, 'still building after ' + hours + 'h: check its cloud session', 'you');
-    return note(n, 'building in the cloud: ' + i.title);
+    checkQuiet(n, it);
+    return note(n, it.note.startsWith('building') ? it.note : 'building in the cloud: ' + i.title);
   }
   if (has('built')) {
-    return handOff(n, 'land', '/autoship-land ' + n + (verify ? ' --verify' : ''), 'checking and merging') || note(n, 'built but not merged: see the local agent\'s report', 'you');
+    return handOff(n, 'land', '/autoship-land ' + n + (verify ? '' : ' --skip-verify'), 'testing it, then merging it if it is low or med') || note(n, 'built but not merged: see the local agent\'s report', 'you');
   }
   if (has('review')) return note(n, 'ready for your review (rated high or critical)', 'you');
   if (has('progress')) return note(n, it.tried.size ? 'the local agent stopped part-way: see its report' : 'is being worked on by another session', 'you');
-  if (has('blocked') && (it.launched || it.tried.size || it.epic)) return note(n, 'blocked: the reason is in a comment on the issue', 'you');
+  if (has('blocked') && (it.launched || it.tried.size || it.epic)) {
+    if (it.asked === undefined) it.asked = question(n);
+    return note(n, it.asked ? 'the cloud session asks: ' + it.asked : 'blocked: the reason is in a comment on the issue', 'you');
+  }
   if (it.launched && status === 'brief') { // the cloud found it too large for one PR
     return handOff(n, 'split', '/autoship ' + n + ' --split-only', 'splitting it into tasks') || note(n, 'too large, and splitting it did not finish: see the local agent\'s report', 'you');
   }
@@ -393,9 +458,17 @@ function readInbox() {
       say(max ? 'now building up to ' + max + ' at once' : 'paused: no new cloud sessions will start');
     } else if (what === 'add') {
       if (busyLocally(n)) continue;
-      const epic = items.has(n) ? items.get(n).epic : undefined;
+      const { epic, change } = items.get(n) || {};
       items.delete(n);
       add(n, epic);
+      items.get(n).change = change;
+    } else if (what === 'change') {
+      add(n);
+      const it = items.get(n), text = JSON.parse(l.slice(l.indexOf('"')));
+      it.change = it.change ? it.change + '\n\n' + text : text;
+      it.held = false;
+      // Not merged first. An agent already on it finishes, and then the change is sent.
+      for (let k = queue.length - 1; k >= 0; k--) if (queue[k].n === n) { it.tried.delete(queue[k].kind); queue.splice(k, 1); }
     } else if (what === 'approve') {
       const it = items.get(n);
       if (!it || it.status !== 'review') { say('#' + n + ' is not waiting for a review, so the approval was ignored', true); continue; }

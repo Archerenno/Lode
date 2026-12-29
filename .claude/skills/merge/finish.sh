@@ -8,12 +8,31 @@
 set -euo pipefail
 die() { echo "STOP: $*" >&2; exit 1; }
 # The marker is in the folder the session started in, which may not be this one.
-main_dir=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+# It can be any worktree of this repo. The session id in the name keeps other sessions' markers out.
 staged=no
-for d in "${CLAUDE_PROJECT_DIR:-.}" . "$main_dir"; do
+while IFS= read -r d; do
   if [ "$(cat "$d/.claude/state/current-stage-${CLAUDE_CODE_SESSION_ID:-shared}" 2>/dev/null)" = "finish-cleanup" ]; then staged=yes; fi
-done
+done < <(echo "${CLAUDE_PROJECT_DIR:-.}"; echo .; git worktree list --porcelain | sed -n 's/^worktree //p')
 [ "$staged" = yes ] || die "stage marker is not finish-cleanup: do Step 0 first"
+
+. "$(dirname "$0")/rating.sh"
+
+# Stops a merge that the rating doesn't cover: code changed after it was given, or it is high or
+# critical without its approval.
+trusted='(.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR"))'
+check_rating() { # <pr> <summary> <base>
+  local pr=$1 summary=$2 base=$3 at level since n
+  rating_current "$summary" "$base"
+  case "$level" in low|med) return 0;; esac
+  since=$(git log -1 --format=%ct -G'([Cc]riticality|Rated):' "$at" -- "$summary")
+  if [ "$level" = high ]; then
+    n=$(gh pr view "$pr" --json comments --jq "[.comments[] | select((.body | startswith(\"Formal review: approved\")) and $trusted and (.createdAt | fromdateiso8601) > $since)] | length") || die "can't read PR #$pr"
+    [ "$n" -gt 0 ] || die "NOT_APPROVED: rated high, with no 'Formal review: approved' comment since the rating"
+  else
+    n=$(gh pr view "$pr" --json author,reviews --jq ".author.login as \$me | [.reviews[] | select(.state == \"APPROVED\" and .author.login != \$me and $trusted and (.submittedAt | fromdateiso8601) > $since)] | length") || die "can't read PR #$pr"
+    [ "$n" -gt 0 ] || die "NOT_APPROVED: rated critical, with no approval from another developer since the rating"
+  fi
+}
 
 case "${1:-}" in
 prepare)
@@ -32,6 +51,7 @@ prepare)
     git merge --abort
     die "MERGE_CONFLICT with $base in: $(tr '\n' ' ' <<<"$files")- merge undone"
   fi
+  check_rating "$pr" "$summary" "$base"
   # Checks run before the working files go, so a failure leaves the plan for a revision.
   check=$(sed -n 's/^- Check:[[:space:]]*\([^#]*\).*/\1/p' .claude/workflow.md 2>/dev/null | head -1 | sed 's/[[:space:]]*$//')
   if [ -n "$check" ]; then
@@ -47,7 +67,7 @@ prepare)
   git push -q
   draft=$(gh pr view "$pr" --json isDraft --jq .isDraft) || die "can't read PR #$pr"
   if [ "$draft" = "true" ]; then gh pr ready "$pr"; fi
-  echo "READY: now run  gh pr merge $pr --merge";;
+  echo "READY: now run  gh pr merge $pr --merge --match-head-commit $(git rev-parse HEAD)";;
 teardown)
   pr=$2 branch=$3 base=$4 worktree=$5
   [ "$(gh pr view "$pr" --json state --jq .state)" = "MERGED" ] || die "PR #$pr is not MERGED"
