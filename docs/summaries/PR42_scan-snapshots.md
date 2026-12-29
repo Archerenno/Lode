@@ -123,3 +123,12 @@ First create the made-up scan script, as described at the top of `docs/manual-te
 Ready to merge, once you are happy with the list of saved fields. No changes are needed first.
 
 Worth doing soon, separately: fix the NaN growth bug (§4.2), so that new snapshots don't record passes that can't be trusted.
+
+## Cloud handoff
+Issue: #38
+PR: #42
+Branch: feat/issue-38-scan-snapshots
+Base: dev
+Plan: plan/issue-38-scan-snapshots.md
+Reviewed: 3f59769dfefae272b6891afbdd2d825d7e032e6d
+Needs Verify: none
