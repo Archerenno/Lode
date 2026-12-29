@@ -93,17 +93,16 @@ def run_analysis_one_stock(stock, treasury_10yr, AAA_bond_yield):
     if None not in (curr_price, eps_ttm, expected_1y_growth):
         value_score += bg.run(ticker, AAA_bond_yield, curr_price, eps_ttm, expected_1y_growth)
 
-    if None not in (trailing_pe, expected_1y_growth):
-        if trailing_pe != 'Infinity':
-            value_score += pl.run(ticker, expected_1y_growth, trailing_pe)
+    # The P/E-based models fail a stock themselves if earnings or P/E are unusable.
+    if expected_1y_growth is not None:
+        value_score += pl.run(ticker, expected_1y_growth, trailing_pe, eps_ttm)
 
     if curr_price is not None:
         value_score += dd.run(ticker, treasury_10yr, curr_price)
 
-    if None not in (curr_price, eps_ttm, expected_1y_growth, trailing_pe):
-        if trailing_pe != 'Infinity':
-            value_score += ip.run(ticker, eps_ttm, expected_1y_growth, curr_price, trailing_pe)
-            value_score += iwt.run(ticker, curr_price, eps_ttm, expected_1y_growth, trailing_pe)
+    if None not in (curr_price, expected_1y_growth):
+        value_score += ip.run(ticker, eps_ttm, expected_1y_growth, curr_price, trailing_pe)
+        value_score += iwt.run(ticker, curr_price, eps_ttm, expected_1y_growth, trailing_pe)
 
     print(f"Value Score for {ticker}: {value_score}")
 
