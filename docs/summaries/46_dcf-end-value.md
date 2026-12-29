@@ -4,11 +4,13 @@ Issue #45, base `dev`. The first version was approved in one review round. You t
 
 ## 1. Criticality
 Criticality: high
+Rated: 4dbda906a8bee87baf4f06fb0e5e9de0bd030b08
 
-- Technical risk: med. This is normal feature work in one module that changes scan results, so a mistake would show up as wrong passes or fails. Reverting the PR would put that right: nothing is stored except scores, which a new scan rebuilds. The tests cover every calculation rule and every excluded case.
-- Design decisions: high. One of the six models now decides whether a stock is cheap in a different way (§3.1), and whole groups of stocks always score 0 on it (§3.2, §3.3). Without reading about it, your picture of what a pass means would be wrong.
+- Technical risk: med. A mistake here would show up as wrong passes or fails in scan results, and one of the six points in every stock's score comes from this model. Reverting the PR would put that right: it stores nothing except scores, which a new scan rebuilds, and it adds no new service, cost or personal data. It is not low because it replaces the whole calculation rather than fixing a small bug, and it took a second review round after the currency change. The tests cover every calculation rule and every excluded case.
+- Design decisions: high. A core rule changes: what this model counts as cheap (§3.1). Whole groups of stocks now always score 0 on it (§3.2, §3.3), and far fewer stocks are expected to pass. Without reading about it, your picture of what a pass, or a missing point, means would be wrong. Med was considered, because this is one of six models and you asked for the change. It didn't apply, because the meaning of a pass changes, not just a setting, and being asked for doesn't lower the rating.
 - Considered higher: no. Critical does not exist for a solo project, and no critical criterion is met.
 - Criteria resting only on testing-table rows: none
+- Before the change: high. The level is the same, but the reasons moved. Technical risk no longer includes wrong currency conversion, because that code is gone. The design axis alone makes it high, and scoring all foreign currency reporters 0 adds to it.
 
 ### 1.1 How it works now
 This model estimates what a company is worth to its shareholders from the cash it produces, then asks whether the market is selling it for clearly less.
@@ -26,11 +28,13 @@ Financial companies, companies without positive free cash flow, companies that r
 You could adjust the three rates, the margin of safety, the number of years, or which companies are left out. Every company gets the same 10% growth, so the model is generous to slow growers and harsh on fast ones.
 
 ## 2. What was built, compared with the plan
+**What you asked to change:** the first version converted the figures of companies that report in a different currency from the one they trade in. You asked for those stocks to score 0 on this model for now. They do, no exchange rate is requested, and the conversion code is gone. This knowingly departs from the issue, which asked for conversion (§3.2).
+
 The old model could not really disagree with the market. For the value after year ten it used today's price, so an expensive stock was given an expensive future. It also ignored debt, gave meaningless results for banks, compared figures in different currencies, passed on the more hopeful of two growth cases, and crashed on a free cash flow of exactly 0.
 
 The replacement is one calculation (`equity_value` in `discounted_cashflow.py`) that is never given the market price, so the value cannot depend on it. Before using it, `run` checks that the model applies to the stock, and scores 0 if not.
 
-The code matches the plan as it now stands. It departs from the issue in one place, on your instruction: the issue asked for foreign currency figures to be converted, and those stocks now score 0 instead (§3.2). Conversion was built first and has been removed completely, including the exchange rate request.
+The code matches the plan, which was updated for your change. That change is the only departure from the issue.
 
 ## 3. Design decisions
 
@@ -40,7 +44,7 @@ Before, a pass mostly meant "market cap below about 23 times free cash flow". No
 ### 3.2 Companies that report in another currency score 0
 You chose this, replacing the issue's conversion rule. On live data, Yahoo's cash and debt for these companies did not match their own balance sheets, so converting them gave wrong figures.
 
-It affects 15 of 163 NZX tickers. Seven score 0 anyway because of their sector, which leaves eight: ARB, CRP, EBO, MEX, MHJ, MKR, SMI and VNT. I checked those eight on live data on 2026-12-29:
+It affects 15 of 163 NZX tickers. Seven score 0 anyway because of their sector, which leaves eight: ARB, CRP, EBO, MEX, MHJ, MKR, SMI and VNT. Those eight were checked on live data on 2026-12-29, when the previous version of this summary was written:
 
 - **MHJ is the one that loses a point.** It passed when its figures were converted, and passes comfortably on Yahoo's unconverted figures too. It now scores 0. It may be a cheap stock that this model no longer shows you.
 - EBO and VNT would fail on their unconverted figures too.
@@ -68,12 +72,12 @@ The old model passed a stock if either 10% or 15% growth made it look cheap. Now
 ## 5. Check before merging
 - **MHJ's lost point (§3.2).** This is the visible cost of your change today. The model prints no reason, so you would not know from the results file.
 - **No full market scan was run.** The calculation is tested on made-up stocks, and the eight tickers in §3.2 were checked live. How many NZX stocks now pass is not known.
+- **Companies with no debt may be left out.** The model scores 0 if Yahoo gives no total debt figure, as the issue asked. If Yahoo leaves the figure blank for a debt-free company, instead of giving 0, that company loses the point however cheap it is. Whether this happens on the NZX was not checked.
 - **Yahoo's figures for companies that report in NZD were not checked** against their balance sheets. The mismatch was only seen in companies that report in another currency.
 
 ## 6. Docs updated
-- `docs/TODO.md`: added the missing guard on the growth and discount rates (§4), and that MHJ loses its pass until conversion returns.
-- `plan/issue-45-dcf-end-value.md`: it pointed to sections of the previous version of this summary. It now points to `docs/TODO.md`.
-- `README.md` and `docs/manual-tests/discounted-cash-flow-model.md`: already updated with the revision. Checked against the code, no change needed.
+- `docs/TODO.md`: added that a blank debt figure may exclude debt-free companies (§5). It already covers bringing conversion back, MHJ's lost pass, and the missing guard on the growth and discount rates (§4).
+- `README.md` and `docs/manual-tests/discounted-cash-flow-model.md`: checked against the code as it stands, no change needed.
 
 ## 7. Manual testing for this branch
 Run from the repo root in Bash, with the environment from `docs/TESTING_AND_EVALUATION.md` active. Only row 11 needs Yahoo Finance.
@@ -94,14 +98,16 @@ Run from the repo root in Bash, with the environment from `docs/TESTING_AND_EVAL
 
 ### Verification run
 - Skipped (--skip-verify)
-- This was not a Verify run, but while writing this summary I ran all 11 rows and each printed the expected output, including row 11 on live data. The full test suite also passed (170 tests).
+- The Verify stage has not run, so the rows stay `pending`. Separately, all 11 rows were run by hand on your laptop on 2026-12-29 at commit `4dbda90`, and each gave exactly the expected output, including row 11 on live data. No code has changed since.
+- The full test suite was run again for this summary, and all 170 tests passed.
 
 ## 8. Ready to merge? / Suggested further changes?
 **Ready, once you have done your formal review.** Every acceptance criterion that still applies is met, and the wrong conversion that held back the first version is gone.
 
-No change is needed before merging. Two could follow separately:
+No change is needed before merging. Three could follow separately:
 - Stop with a clear message when long-run growth is not below the discount rate (§4).
 - Bring conversion back from balance sheet figures, which would let MHJ and similar stocks be judged again (§3.2).
+- Check whether Yahoo leaves total debt blank for debt-free NZX companies (§5).
 
 ## Cloud handoff
 Issue: #45

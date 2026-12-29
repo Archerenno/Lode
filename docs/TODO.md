@@ -47,6 +47,10 @@ Known follow-ups that have no GitHub issue yet.
   with `ZeroDivisionError`. If it is higher, the end value is negative and the
   scores are meaningless, with no warning. Stopping with a clear message would
   fix both.
+- The discounted cash flow model scores 0 when `totalDebt` is missing from
+  `stock.info`. Check whether Yahoo leaves it out for debt-free NZX companies
+  instead of giving 0. If it does, those companies lose a point however cheap
+  they are.
 - Result files made before the discounted cash flow model was replaced (issue
   #45), including the `nz_stocks_*.csv` files in this repository, are not
   comparable with later ones. Don't compare scores across that change; run a
