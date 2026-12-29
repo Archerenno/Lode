@@ -15,12 +15,21 @@ Known follow-ups that have no GitHub issue yet.
   because every comparison with NaN is false and both fall through to a pass.
   Peter Lynch already fails such a stock with `inputs.is_finite_number`, and the
   same check would fix these two. Don't use `is_positive_number`, since negative
-  growth is a valid estimate.
+  growth is a valid estimate. Yahoo returns NaN for some real stocks (FCG and USF,
+  for example). Their scan snapshots show `growth_estimate` as `null` with
+  `growth_is_default` false, next to passes from these two models that should not
+  be trusted.
 - The discounted cash flow model crashes with `ZeroDivisionError` when a stock's
   free cash flow is exactly 0 (`market_cap/free_cash_flow` in
-  `discounted_cashflow.run`). This would stop a full market scan.
+  `discounted_cashflow.run`). This would stop a full market scan. The snapshot
+  keeps the stocks already finished, but not the one that crashed or any after it.
 - A failed `stock.info` fetch (no connection, or a yfinance rate limit) still
   stops a full market scan. `master.run_analysis_one_stock` reads it without
   handling errors, and the discounted cash flow, Peter Lynch and dividend models
   each fetch it again. Only the dividend fetch is protected.
+  As above, the snapshot keeps only the stocks already finished.
   Working within the rate limits (#8) makes this rarer but does not handle it.
+- A ticker counts as unknown when `master.is_valid_ticker` gets an empty price
+  history for the day. If that happens for another reason, the snapshot has
+  `"found": false` and none of that stock's inputs, which may not be recoverable
+  later.

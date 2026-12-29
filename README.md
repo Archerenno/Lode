@@ -114,7 +114,11 @@ Each line is one JSON object:
 - The first line (`"type": "scan"`) has the start time, git commit, whether tracked files had uncommitted changes (`git_dirty`), `yfinance` version, margin of safety and the two bond yields as you typed them.
 - Each later line (`"type": "stock"`) has the ticker, market, time fetched, price, currency, the inputs the models use, each model's result and the total score. It is written as soon as the stock is finished, so a scan that stops partway keeps those stocks.
 
-`null` means missing. For a model's result it means the model was not run. `growth_is_default` is `true` when there was no analyst estimate and the 8% default was used. A ticker Yahoo doesn't know has `"found": false` and no values.
+`null` means missing. For a model's result it means the model was not run. `growth_is_default` is `true` when the growth estimate could not be read and the 8% default was used. If Yahoo returned an empty estimate, the default is not used: `growth_estimate` is `null` and `growth_is_default` is `false`. A ticker Yahoo doesn't know has `"found": false` and no values.
+
+Inputs are saved as Yahoo gave them, before a model replaces a missing beta with 1 or a missing dividend yield with 0. Infinite values are saved as the text `"Infinity"` or `"-Infinity"`. The field names are the project's own rather than Yahoo's, so the format can stay the same if the data source changes. `schema_version` on the first line is there to be raised if the format does change.
+
+Uncommenting `evaluate_market()` counts as an uncommitted change, so `git_dirty` is `true` for a scan started that way. To scan without editing `master.py`, run `python -c "import master; master.evaluate_market()"` from the project folder.
 
 ## Branching and contributing
 
