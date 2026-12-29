@@ -43,3 +43,11 @@ def test_each_end_of_the_five_years_needs_a_dividend(fake_market, gap):
 # Four steady years are not enough, even though the current year has paid.
 def test_the_current_year_cannot_stand_in_for_a_missing_one(fake_market):
     assert paid_screen(fake_market, [2021, 2022, 2023, 2024, 2025]) == 0
+
+
+# Two payments of 0.50 make each year's 1.00; keeping only one would halve it.
+def test_payments_in_the_same_year_are_added_together(fake_market):
+    half_yearly = {f"{year}-{day}": 0.5
+                   for year in range(2020, 2025) for day in ("03-01", "09-01")}
+    fake_market("X", info={"beta": 0}, dividends=half_yearly)
+    assert dd.run("X", 0.10, 6.99) == 1
