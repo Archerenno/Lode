@@ -16,6 +16,22 @@ Known follow-ups that have no GitHub issue yet.
   Peter Lynch already fails such a stock with `inputs.is_finite_number`, and the
   same check would fix these two. Don't use `is_positive_number`, since negative
   growth is a valid estimate.
+- The discounted cash flow model converts figures that Yahoo has already altered.
+  For NZX companies whose `financialCurrency` is not NZD, `totalCash` and
+  `totalDebt` from `stock.info` are not in that currency. On 2026-12-29 they were
+  1.7533 times the company's own balance sheet for SMI, MKR, MEX (AUD), CRP (CAD)
+  and BIT (GBP, debt), the same multiplier whatever the currency.
+  `discounted_cashflow.run` then multiplies them by the exchange rate again. The
+  cash flow statement may be a separate problem: EBO, MHJ and ARB have fractional
+  statement figures, and EBO's debt there is 1.22 times its ASX figure, so those
+  statements may already be in NZD.
+  Fifteen tickers report in another currency, and eight of them (ARB, CRP, EBO,
+  MEX, MHJ, MKR, SMI, VNT) are not already excluded by sector. Until the units are settled, the
+  safe choice is to score them 0. Otherwise take cash and debt from the balance
+  sheet and find out which currency each statement is in. Row 13 of
+  [the manual tests](manual-tests/discounted-cash-flow-model.md) checks this.
+- The discounted cash flow model does not handle prices quoted in a minor unit,
+  such as GBp (pence). No NZX stock needs it, but London listings would.
 - Result files made before the discounted cash flow model was replaced (issue
   #45), including the `nz_stocks_*.csv` files in this repository, are not
   comparable with later ones. Don't compare scores across that change; run a
