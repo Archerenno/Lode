@@ -27,6 +27,7 @@ A small Python project for screening stocks with a few value-investing models. T
 - `peter_lynch.py` - Peter Lynch style valuation check
 - `investing_PH.py` - InvestingPH model
 - `investing_w_tom.py` - Investing with Tom model
+- `inputs.py` - shared checks that a value from `yfinance` is a finite number, or a finite number above zero
 - `nz_stocks_*.csv` - generated output files
 - `us_company_tickers.json` - ticker reference data
 
@@ -93,6 +94,12 @@ The file contains:
 - Ticker
 - Company name
 - Combined value score
+
+Three of the models rely on the P/E ratio: Peter Lynch, InvestingPH and Investing with Tom. A stock scores `0` on all three if its trailing earnings per share or its P/E is missing, zero or negative. The CSV does not show whether a `0` means "too expensive" or "no usable earnings".
+
+A stock with no dividend yield counts as yielding 0% in the Peter Lynch model, so it can still pass on growth alone. If the growth estimate isn't a usable number, the stock fails that model.
+
+The Peter Lynch model used to multiply Yahoo's dividend yield by 100, and no longer does. Dividend payers therefore score lower on that model than in result files made before this change, so don't compare scores across it.
 
 ## Branching and contributing
 
