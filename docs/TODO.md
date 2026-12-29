@@ -21,7 +21,8 @@ Known follow-ups that have no GitHub issue yet.
   whose `financialCurrency` differs from its trading `currency` scores 0, because
   converting gave wrong figures. Fifteen NZX tickers are in this position, and
   eight of them (ARB, CRP, EBO, MEX, MHJ, MKR, SMI, VNT) are not already excluded
-  by sector. What was seen on 2026-12-29:
+  by sector. Of those, MHJ is the one that would otherwise pass, so it loses a
+  point until this is done. What was seen on 2026-12-29:
   - `totalCash` and `totalDebt` from `stock.info` were 1.7533 times the company's
     own balance sheet for SMI, MKR, MEX (AUD), CRP (CAD) and BIT (GBP, debt), the
     same multiplier whatever the currency. Converting them applies a rate to
@@ -41,6 +42,11 @@ Known follow-ups that have no GitHub issue yet.
   such as GBp (pence). No NZX stock needs it, but London listings would. They
   score 0 for now, since `GBp` differs from `GBP`. Handle this when conversion
   comes back.
+- Nothing checks that `DCF_TERMINAL_GROWTH_RATE` is below `DCF_DISCOUNT_RATE` in
+  `config.py`. If they are equal, the discounted cash flow model stops a scan
+  with `ZeroDivisionError`. If it is higher, the end value is negative and the
+  scores are meaningless, with no warning. Stopping with a clear message would
+  fix both.
 - Result files made before the discounted cash flow model was replaced (issue
   #45), including the `nz_stocks_*.csv` files in this repository, are not
   comparable with later ones. Don't compare scores across that change; run a

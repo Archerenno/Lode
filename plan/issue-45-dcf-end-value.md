@@ -23,9 +23,8 @@ it: for now, score stocks that report in a different currency from the one they
 trade in as 0 on this model. This knowingly departs from the issue.
 
 Why: on live data Yahoo's cash and debt were not in the currency it names, so
-converting them gave wrong figures (sections 5.1 and 8 of
-`docs/summaries/46_dcf-end-value.md`). Bringing conversion back is recorded in
-`docs/TODO.md`. The rest of the issue still applies.
+converting them gave wrong figures. The evidence, and what is needed to bring
+conversion back, are in `docs/TODO.md`. The rest of the issue still applies.
 
 ## Approach
 - `config.py`: `DCF_GROWTH_RATE`, `DCF_DISCOUNT_RATE`, `DCF_TERMINAL_GROWTH_RATE`.
