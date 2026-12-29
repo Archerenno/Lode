@@ -1,10 +1,20 @@
 import yfinance as yf
 import config
+import datetime as dt
+
+# How many complete calendar years of dividends the model looks at.
+DIVIDEND_YEARS = 5
 
 
 def get_stock_data(ticker_symbol, treasury_10yr):
-    """Fetch dividend history and estimate the cost of equity."""
-    divs_dict = {str(year): 0 for year in range(2020, 2025)}
+    """Fetch dividend history and estimate the cost of equity.
+
+    Dividends are totalled by calendar year of ex-dividend date, not fiscal
+    year, over the last complete years. The current year is partial, so it is
+    left out.
+    """
+    this_year = dt.date.today().year
+    divs_dict = {str(year): 0 for year in range(this_year - DIVIDEND_YEARS, this_year)}
     stock = yf.Ticker(ticker_symbol)
     
     try:
@@ -20,9 +30,9 @@ def get_stock_data(ticker_symbol, treasury_10yr):
         return None, None, True
 
     for datetime, div in dividends.items():
-        for i in range(2024, 2019, -1):
-            if str(datetime).startswith(str(i)):
-                divs_dict[str(i)] += div
+        for i in divs_dict:
+            if str(datetime).startswith(i):
+                divs_dict[i] += div
     last_5yr_divs = list(divs_dict.values())
 
     beta = stock.info.get('beta', None)

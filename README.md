@@ -23,7 +23,7 @@ A small Python project for screening stocks with a few value-investing models. T
 - `tests/` - offline test suite, run with `python -m pytest`
 - `benjamin_graham.py` - Benjamin Graham style valuation check
 - `discounted_cashflow.py` - free cash flow based valuation
-- `dividend_discount.py` - dividend discount model
+- `dividend_discount.py` - dividend discount model, using dividends from the last five complete calendar years (by ex-dividend date, not company fiscal year; the current year is left out, so the window moves every 1 January)
 - `peter_lynch.py` - Peter Lynch style valuation check
 - `investing_PH.py` - InvestingPH model
 - `investing_w_tom.py` - Investing with Tom model
@@ -117,7 +117,7 @@ To contribute a change:
 - The valuation rules are simplified scoring checks for my own personal use and entertainment, these are not professional
 indicators and should not be interpreted as financial advice
 - Some `yfinance` fields may be missing for certain tickers, so a stock may return a score of `0` if required data is unavailable.
-- The dividend discount model scores `0` when it does not apply: no dividends, a year from 2020 to 2024 without one, or a failed dividend fetch. Most failed fetches print a message, but some look the same as a stock with no dividends, and the CSV does not show the difference.
+- The dividend discount model scores `0` when it does not apply: no dividends, one of the last five complete calendar years without one, or a failed dividend fetch. Most failed fetches print a message, but some look the same as a stock with no dividends, and the CSV does not show the difference.
 - The project is currently focused on NZX symbols, which are appended with `.NZ` in `master.py`. However, it can be 
 targeted towards the US market with some minor adjustments
 - The codebase is not perfect and is still in progress as of June 2026
