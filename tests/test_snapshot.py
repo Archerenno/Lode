@@ -193,6 +193,8 @@ def test_failed_dividend_fetch_is_not_tried_again(scan, fake_market, monkeypatch
         monkeypatch.setattr(yf, "Ticker", lambda symbol: broken)
         master = importlib.import_module("master")
         monkeypatch.setattr(master, "is_valid_ticker", lambda symbol: True)
+        # Reading the batch copy's dividends would be the second fetch.
+        failing_fetch(added["A"], pytest.fail.Exception("fetched again"))
 
     # The batch copy has dividends, but the model never saw them.
     _, stock = scan({"A": FULL}, prepare)
