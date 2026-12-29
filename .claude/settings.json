@@ -12,6 +12,16 @@
             "onFailure": "block"
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/cloud-no-questions.sh\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

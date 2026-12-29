@@ -16,6 +16,10 @@ You may be run multiple times on the same feature (once after each revision
 cycle). Running you again simply regenerates a fresh summary reflecting the
 current state. Only the final summary before the merge matters.
 
+If you were given `CHANGE REQUESTED:`, the human has probably read the previous summary. Update
+every section the change affects, testing table and docs included, and open "what was built" with a
+short paragraph on what they asked for and what is different now.
+
 ## Step 0
 
 Write `summarize` to this session's stage marker (`.claude/state/current-stage-<session id>`):
@@ -98,7 +102,14 @@ follow it literally:
   - `human`: only a person can judge it, or automating it would be unsafe:
     subjective look and feel, real third-party side effects (payments, real
     emails/SMS), native `alert`/`confirm` dialogs, production-only
-    behaviour, multi-device or physical steps. Use it sparingly: an
+    behaviour, multi-device or physical steps. **Never** use it for:
+    - a slow, failing or missing reply. Give the row a way to cause it: a delay option of the
+      project's fake server, or a small script in the row's setup that delays or breaks the reply.
+    - a real service listed under `Real services` in `## Local verification setup`. Write a
+      `browser` or `cli` row that starts it as that line says, on invented data. Say what a
+      good reply must and must not contain, because the exact words vary.
+
+    Write no row at all for anything listed there under `Not tested`. Use `human` sparingly: an
     acceptance criterion that only a `human` row checks makes the change
     **high** (see the technical-risk rubric).
 - **Verified** is filled in by Verify. Write `pending` for `browser`/`cli`
@@ -150,6 +161,11 @@ feel what breaks:
 So a change is **high** for one of two reasons only: it is hard or
 impossible to undo, or the human needs to read about it to understand how
 the product works. Everything else is med or low.
+
+**Rate from scratch on every run.** After a change, judge the whole PR as it now stands,
+not just the latest commits, and don't start from the old rating: it may go up or down.
+If you were given `RE-RATE:`, add a line `- Before the change: <old level>. <why it moved,
+or why it didn't>` to section 1.
 
 Score each axis separately. **The rating is the higher of the two.** Design
 decisions can reach **high** but never **critical**: a conceptual change
@@ -257,12 +273,17 @@ tweak, and don't add small decisions up into a big one.
 ```markdown
 ## 1. Criticality
 Criticality: <low|med|high|critical>
+Rated: <commit>
 
 - Technical risk: <level>. <reasons, naming the specific risk, and whether reverting the PR would put things right>
 - Design decisions: <level>. <reasons, pointing at §N.M entries>
 - Considered higher: <level and why it didn't apply, or "no">
 - Criteria resting only on testing-table rows: <row numbers, or "none">
 ```
+
+`Rated:` is the full id of the commit you judged. Get it with `git log -1 --format=%H` before you
+commit anything, and write a new one on every run. The merge script refuses to merge if code
+changed after it, so never copy the old one or update it without rating the PR again.
 
 The last line lists the `browser`/`cli` rows that are the *only* check of
 some acceptance criterion (no automated test covers it). If any of them isn't
