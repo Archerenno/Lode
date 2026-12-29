@@ -1,5 +1,6 @@
 import yfinance as yf
 import config
+import snapshot
 
 
 def get_stock_data(ticker_symbol, treasury_10yr):
@@ -16,6 +17,7 @@ def get_stock_data(ticker_symbol, treasury_10yr):
     else:
         if dividends is None:
             print(f"Dividend fetch failed for {ticker_symbol}: no data returned")
+    snapshot.record(dividends=dividends)
     if dividends is None:
         return None, None, True
 
@@ -25,6 +27,7 @@ def get_stock_data(ticker_symbol, treasury_10yr):
                 divs_dict[str(i)] += div
     last_5yr_divs = list(divs_dict.values())
 
+    snapshot.record(beta=stock.info.get('beta', None))
     beta = stock.info.get('beta', None)
     if beta is None:
         beta = 1
