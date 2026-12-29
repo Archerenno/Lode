@@ -99,6 +99,8 @@ Three of the models rely on the P/E ratio: Peter Lynch, InvestingPH and Investin
 
 A stock with no dividend yield counts as yielding 0% in the Peter Lynch model, so it can still pass on growth alone. If the growth estimate isn't a usable number, the stock fails that model.
 
+The Peter Lynch model used to multiply Yahoo's dividend yield by 100, and no longer does. Dividend payers therefore score lower on that model than in result files made before this change, so don't compare scores across it.
+
 ## Branching and contributing
 
 - `main` is the default, stable branch. Please don't open feature or fix pull requests against it.
