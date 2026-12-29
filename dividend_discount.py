@@ -5,25 +5,32 @@ import config
 def get_stock_data(ticker_symbol, treasury_10yr):
     """Fetch dividend history and estimate the cost of equity."""
     divs_dict = {str(year): 0 for year in range(2020, 2025)}
-    no_div = False
     stock = yf.Ticker(ticker_symbol)
     
     try:
-        for datetime, div in stock.dividends.items():
-            for i in range(2024, 2019, -1):
-                if str(datetime).startswith(str(i)):
-                    divs_dict[str(i)] += div
-        last_5yr_divs = list(divs_dict.values())
-    except TypeError as e:
-        print(e)
-        no_div = True
-    
+        dividends = stock.dividends
+    except Exception as e:
+        # yfinance raises unrelated types for network, rate limit and data errors
+        print(f"Dividend fetch failed for {ticker_symbol}: {e}")
+        dividends = None
+    else:
+        if dividends is None:
+            print(f"Dividend fetch failed for {ticker_symbol}: no data returned")
+    if dividends is None:
+        return None, None, True
+
+    for datetime, div in dividends.items():
+        for i in range(2024, 2019, -1):
+            if str(datetime).startswith(str(i)):
+                divs_dict[str(i)] += div
+    last_5yr_divs = list(divs_dict.values())
+
     beta = stock.info.get('beta', None)
     if beta is None:
         beta = 1
     cost_of_equity = treasury_10yr + beta * (treasury_10yr - 0.08)
 
-    return last_5yr_divs, cost_of_equity, no_div
+    return last_5yr_divs, cost_of_equity, False
 
 
 def dividend_average_growth(last_5yr_divs):

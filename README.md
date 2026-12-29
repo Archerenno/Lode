@@ -117,6 +117,7 @@ To contribute a change:
 - The valuation rules are simplified scoring checks for my own personal use and entertainment, these are not professional
 indicators and should not be interpreted as financial advice
 - Some `yfinance` fields may be missing for certain tickers, so a stock may return a score of `0` if required data is unavailable.
+- The dividend discount model scores `0` when it does not apply: no dividends, a year from 2020 to 2024 without one, or a failed dividend fetch. Most failed fetches print a message, but some look the same as a stock with no dividends, and the CSV does not show the difference.
 - The project is currently focused on NZX symbols, which are appended with `.NZ` in `master.py`. However, it can be 
 targeted towards the US market with some minor adjustments
 - The codebase is not perfect and is still in progress as of June 2026
