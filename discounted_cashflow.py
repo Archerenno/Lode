@@ -4,6 +4,9 @@ import config
 
 millnames = ['',' Thousand',' Million',' Billion',' Trillion']
 
+# How many years of free cash flow to project before the terminal value.
+YEARS = 10
+
 
 def get_stock_data(ticker_symbol):
     """Fetch free cash flow, market cap, and cash balances for a ticker."""
@@ -23,7 +26,7 @@ def get_stock_data(ticker_symbol):
 def growth_10percent(fcf, price_to_fcf):
     """Project free cash flow at 10 percent growth and discount it."""
     fcf_list = [fcf]
-    for i in range(2026, 2036):
+    for i in range(YEARS):
         fcf *= 1.1
         fcf_list.append(fcf)
     fcf_final = fcf_list[-1]
@@ -35,7 +38,7 @@ def growth_10percent(fcf, price_to_fcf):
             discounted_15percent_list.append(discounted)
         i += 1
     terminal_value = fcf_final * price_to_fcf
-    discounted_term_value = terminal_value / (1.15 ** 10)
+    discounted_term_value = terminal_value / (1.15 ** YEARS)
     discounted_15percent_list.append(discounted_term_value)
     intrinsic_value = sum(discounted_15percent_list[1:])
     return intrinsic_value
@@ -44,7 +47,7 @@ def growth_10percent(fcf, price_to_fcf):
 def growth_15percent(fcf, price_to_fcf):
     """Project free cash flow at 15 percent growth and discount it."""
     fcf_list = [fcf]
-    for i in range(2026, 2036):
+    for i in range(YEARS):
         fcf *= 1.15
         fcf_list.append(fcf)
     fcf_final = fcf_list[-1]
@@ -56,7 +59,7 @@ def growth_15percent(fcf, price_to_fcf):
             discounted_15percent_list.append(discounted)
         i += 1
     terminal_value = fcf_final * price_to_fcf
-    discounted_term_value = terminal_value / (1.15 ** 10)
+    discounted_term_value = terminal_value / (1.15 ** YEARS)
     discounted_15percent_list.append(discounted_term_value)
     intrinsic_value = sum(discounted_15percent_list[1:])
     return intrinsic_value

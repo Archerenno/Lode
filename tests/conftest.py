@@ -2,6 +2,7 @@
 
 All stock data here is made up for the tests; none of it is recorded market data.
 """
+import datetime
 import socket
 from types import SimpleNamespace
 
@@ -34,6 +35,24 @@ class FakeTicker:
 
     def history(self, period=None):
         return SimpleNamespace(empty=not self._listed)
+
+
+@pytest.fixture(autouse=True)
+def freeze_today(monkeypatch):
+    """Freeze datetime.date.today() so results don't change with the calendar.
+
+    Every test starts on 2025-06-15. Call freeze_today(date) to move it.
+    """
+    def freeze(today):
+        class FrozenDate(datetime.date):
+            @classmethod
+            def today(cls):
+                return today
+
+        monkeypatch.setattr(datetime, "date", FrozenDate)
+
+    freeze(datetime.date(2025, 6, 15))
+    return freeze
 
 
 def _blocked(*args, **kwargs):
