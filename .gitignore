@@ -6,6 +6,9 @@ __pycache__/
 .venv/
 venv/
 
+# Scan snapshots (Yahoo's data; this repo is public)
+snapshots/
+
 # IDE
 .idea/
 

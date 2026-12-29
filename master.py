@@ -4,6 +4,7 @@ import peter_lynch as pl
 import investing_PH as ip
 import dividend_discount as dd
 import investing_w_tom as iwt
+import snapshot
 import yfinance as yf
 import csv
 import time
@@ -65,10 +66,15 @@ def get_financial_data(stock):
     return stockName, currPrice, epsTTM, expected_1y_growth, trailingPE
 
 
-def run_analysis_one_stock(stock, treasury_10yr, AAA_bond_yield):
-    """Run all scoring models for a single stock."""
+def run_analysis_one_stock(stock, treasury_10yr, AAA_bond_yield, record=None):
+    """Run all scoring models for a single stock.
+
+    If a dict is passed as record, it is filled with the stock's snapshot.
+    """
     ticker = stock.ticker
     datarow = [ticker]
+    record = {} if record is None else record
+    record.update(snapshot.new_record(ticker))
 
     if not is_valid_ticker(ticker):
         datarow.append("Not Found")
@@ -80,29 +86,42 @@ def run_analysis_one_stock(stock, treasury_10yr, AAA_bond_yield):
     eps_ttm = stock.info.get("trailingEps")
     trailing_pe = stock.info.get("trailingPE")
 
+    growth_is_default = False
     try:
         expected_1y_growth = stock.get_growth_estimates(as_dict=True)['stockTrend']['+1y']
-    except:
+    except Exception:
         expected_1y_growth = 0.08
+        growth_is_default = True
 
     datarow.append(name)
 
-    value_score = 0
-    value_score += dc.run(ticker)
+    scores = record["scores"]
+    with snapshot.capture() as captured:
+        scores["discounted_cashflow"] = dc.run(ticker)
 
-    if None not in (curr_price, eps_ttm, expected_1y_growth):
-        value_score += bg.run(ticker, AAA_bond_yield, curr_price, eps_ttm, expected_1y_growth)
+        if None not in (curr_price, eps_ttm, expected_1y_growth):
+            scores["benjamin_graham"] = bg.run(ticker, AAA_bond_yield, curr_price, eps_ttm, expected_1y_growth)
 
-    # The P/E-based models fail a stock themselves if earnings or P/E are unusable.
-    if expected_1y_growth is not None:
-        value_score += pl.run(ticker, expected_1y_growth, trailing_pe, eps_ttm)
+        # The P/E-based models fail a stock themselves if earnings or P/E are unusable.
+        if expected_1y_growth is not None:
+            scores["peter_lynch"] = pl.run(ticker, expected_1y_growth, trailing_pe, eps_ttm)
 
-    if curr_price is not None:
-        value_score += dd.run(ticker, treasury_10yr, curr_price)
+        if curr_price is not None:
+            scores["dividend_discount"] = dd.run(ticker, treasury_10yr, curr_price)
 
-    if None not in (curr_price, expected_1y_growth):
-        value_score += ip.run(ticker, eps_ttm, expected_1y_growth, curr_price, trailing_pe)
-        value_score += iwt.run(ticker, curr_price, eps_ttm, expected_1y_growth, trailing_pe)
+        if None not in (curr_price, expected_1y_growth):
+            scores["investing_ph"] = ip.run(ticker, eps_ttm, expected_1y_growth, curr_price, trailing_pe)
+            scores["investing_w_tom"] = iwt.run(ticker, curr_price, eps_ttm, expected_1y_growth, trailing_pe)
+
+    # A model that did not run has no score and adds nothing.
+    value_score = sum(score for score in scores.values() if score is not None)
+    record.update(snapshot.model_inputs(stock, captured))
+    record.update(found=True, name=name, market=stock.info.get("market"),
+                  price=curr_price, currency=stock.info.get("currency"),
+                  eps=eps_ttm, pe=trailing_pe,
+                  growth_estimate=expected_1y_growth,
+                  growth_is_default=growth_is_default,
+                  total_score=value_score)
 
     print(f"Value Score for {ticker}: {value_score}")
 
@@ -127,6 +146,8 @@ def evaluate_market():
     data = [['Ticker', 'Name', 'Value Score']]
     treasury_10yr = float(input("Enter the 10yr Treasury Yield of the country you are searching in (Percentage Form): "))
     AAA_bond_yield = float(input("Enter the AAA Bond Yield of the country you are searching in (Percentage Form): "))
+    snapshot_path = snapshot.start_scan(treasury_10yr, AAA_bond_yield)
+    print(f"Saving snapshot to {snapshot_path}")
     treasury_10yr = treasury_10yr / 100
     i = 0
 
@@ -135,7 +156,9 @@ def evaluate_market():
 
     for i, ticker in enumerate(symbols, 1):
         stock = batch.tickers[ticker]
-        data.append(run_analysis_one_stock(stock, treasury_10yr, AAA_bond_yield))
+        record = {}
+        data.append(run_analysis_one_stock(stock, treasury_10yr, AAA_bond_yield, record))
+        snapshot.add_stock(snapshot_path, record)
         print(f"{i}/{len(symbols)}")
 
         if i % 10 == 0 or (i == len(NZX_TICKERS)):

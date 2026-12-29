@@ -1,6 +1,7 @@
 import yfinance as yf
 import math
 import config
+import snapshot
 
 millnames = ['',' Thousand',' Million',' Billion',' Trillion']
 
@@ -16,6 +17,8 @@ def get_stock_data(ticker_symbol):
         free_cash_flow = None
     market_cap = stock.info.get('marketCap', None)
     cash_assets = stock.info.get('totalCash', None)
+
+    snapshot.record(free_cash_flow=free_cash_flow, market_cap=market_cap, cash=cash_assets)
 
     return free_cash_flow, market_cap, cash_assets
 

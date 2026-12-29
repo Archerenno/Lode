@@ -1,4 +1,5 @@
 import yfinance as yf
+import snapshot
 from inputs import is_finite_number, is_positive_number
 
 def get_stock_data(ticker_symbol):
@@ -7,6 +8,7 @@ def get_stock_data(ticker_symbol):
     # Yahoo gives the dividend yield as a percentage already (2.5 means 2.5%).
     # A stock that pays no dividend has no yield, which counts as 0%.
     dividend_yield = stock.info.get("dividendYield", None)
+    snapshot.record(dividend_yield=dividend_yield)
     if not is_positive_number(dividend_yield):
         dividend_yield = 0
 

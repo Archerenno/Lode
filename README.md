@@ -15,10 +15,12 @@ A small Python project for screening stocks with a few value-investing models. T
     - [InvestingPH Intrinsic Value Calculation](https://www.youtube.com/watch?v=eg7ipb-16Uo&list=PLefV4cLy6ox0eCFYCmEF09Wrupec_YMhH&index=13&t=468s)
     - [InvestingWithTom]()
 - Exports results to `nz_stocks_<date>.csv`
+- Saves a snapshot of each full scan's inputs and results in `snapshots/`
 
 ## Files
 
 - `master.py` - main orchestration script
+- `snapshot.py` - writes the snapshot of each scan
 - `config.py` - shared settings, including the margin of safety (`MARGIN_OF_SAFETY`)
 - `tests/` - offline test suite, run with `python -m pytest`
 - `benjamin_graham.py` - Benjamin Graham style valuation check
@@ -100,6 +102,19 @@ Three of the models rely on the P/E ratio: Peter Lynch, InvestingPH and Investin
 A stock with no dividend yield counts as yielding 0% in the Peter Lynch model, so it can still pass on growth alone. If the growth estimate isn't a usable number, the stock fails that model.
 
 The Peter Lynch model used to multiply Yahoo's dividend yield by 100, and no longer does. Dividend payers therefore score lower on that model than in result files made before this change, so don't compare scores across it.
+
+## Snapshots
+
+Each full scan also writes `snapshots/scan_<date>_<time>.jsonl`, in the project folder, so that picks can be checked later or re-scored after a model changes. An earlier snapshot is never overwritten. The single-stock sample run doesn't write one.
+
+**Back these files up yourself.** Git ignores the folder because this repo is public and the data is Yahoo's, so the only copy is on your machine, and some of it (analyst growth estimates in particular) may not be available again. Don't commit or share them.
+
+Each line is one JSON object:
+
+- The first line (`"type": "scan"`) has the start time, git commit, whether tracked files had uncommitted changes (`git_dirty`), `yfinance` version, margin of safety and the two bond yields as you typed them.
+- Each later line (`"type": "stock"`) has the ticker, market, time fetched, price, currency, the inputs the models use, each model's result and the total score. It is written as soon as the stock is finished, so a scan that stops partway keeps those stocks.
+
+`null` means missing. For a model's result it means the model was not run. `growth_is_default` is `true` when there was no analyst estimate and the 8% default was used. A ticker Yahoo doesn't know has `"found": false` and no values.
 
 ## Branching and contributing
 
