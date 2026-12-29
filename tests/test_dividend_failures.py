@@ -87,8 +87,9 @@ def test_analysis_still_scores_the_other_screens(fake_market, case):
     stock = fake_market(
         "X.NZ",
         info={"shortName": "Cheap Co", "currentPrice": 5, "trailingEps": 2,
-              "trailingPE": 10, "marketCap": 1000, "totalCash": 0, "beta": 0,
-              "dividendYield": 0.0},
+              "trailingPE": 10, "beta": 0, "dividendYield": 0.0,
+              "marketCap": 500, "totalCash": 0, "totalDebt": 0,
+              "sector": "Industrials", "currency": "NZD", "financialCurrency": "NZD"},
         dividends=paid([1.0, 1.0, 0.0, 1.0, 1.0]),
         free_cash_flow=100,
         growth=0.15,

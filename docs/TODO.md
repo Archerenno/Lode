@@ -16,9 +16,10 @@ Known follow-ups that have no GitHub issue yet.
   Peter Lynch already fails such a stock with `inputs.is_finite_number`, and the
   same check would fix these two. Don't use `is_positive_number`, since negative
   growth is a valid estimate.
-- The discounted cash flow model crashes with `ZeroDivisionError` when a stock's
-  free cash flow is exactly 0 (`market_cap/free_cash_flow` in
-  `discounted_cashflow.run`). This would stop a full market scan.
+- Result files made before the discounted cash flow model was replaced (issue
+  #45), including the `nz_stocks_*.csv` files in this repository, are not
+  comparable with later ones. Don't compare scores across that change; run a
+  new scan instead.
 - A failed `stock.info` fetch (no connection, or a yfinance rate limit) still
   stops a full market scan. `master.run_analysis_one_stock` reads it without
   handling errors, and the discounted cash flow, Peter Lynch and dividend models

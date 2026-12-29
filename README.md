@@ -22,7 +22,7 @@ A small Python project for screening stocks with a few value-investing models. T
 - `config.py` - shared settings, including the margin of safety (`MARGIN_OF_SAFETY`)
 - `tests/` - offline test suite, run with `python -m pytest`
 - `benjamin_graham.py` - Benjamin Graham style valuation check
-- `discounted_cashflow.py` - free cash flow based valuation
+- `discounted_cashflow.py` - free cash flow based valuation (see [Discounted cash flow model](#discounted-cash-flow-model))
 - `dividend_discount.py` - dividend discount model, using dividends from the last five complete calendar years (by ex-dividend date, not company fiscal year; the current year is left out, so the window moves every 1 January)
 - `peter_lynch.py` - Peter Lynch style valuation check
 - `investing_PH.py` - InvestingPH model
@@ -81,6 +81,19 @@ Edit `MARGIN_OF_SAFETY` in `config.py`. It is the fraction taken off each estima
 
 In code, read it as `config.MARGIN_OF_SAFETY` rather than with `from config import ...`, so that tests can change it.
 
+### Discounted cash flow model
+
+The model grows the latest free cash flow (FCF) by 10% a year for ten years, adds an end value for the years after that (the Gordon growth formula, with 2.5% long-run growth), and discounts both at 15% a year, the return asked for. It then adds cash and subtracts total debt. A stock passes if its market cap is below that equity value less the margin of safety. Today's price plays no part in the value.
+
+The three rates are `DCF_GROWTH_RATE`, `DCF_DISCOUNT_RATE` and `DCF_TERMINAL_GROWTH_RATE` in `config.py`. If a company reports in a different currency from the one its shares trade in, FCF, cash and debt are converted at Yahoo's current exchange rate.
+
+The model does not apply, and scores `0`, if:
+
+- the sector is Financial Services or missing
+- FCF is zero, negative or missing
+- market cap, cash or total debt is missing
+- either currency is missing, or the currencies differ and no exchange rate is available
+
 ## Output
 
 Each run writes a CSV file named like:
@@ -100,6 +113,8 @@ Three of the models rely on the P/E ratio: Peter Lynch, InvestingPH and Investin
 A stock with no dividend yield counts as yielding 0% in the Peter Lynch model, so it can still pass on growth alone. If the growth estimate isn't a usable number, the stock fails that model.
 
 The Peter Lynch model used to multiply Yahoo's dividend yield by 100, and no longer does. Dividend payers therefore score lower on that model than in result files made before this change, so don't compare scores across it.
+
+The discounted cash flow model was also replaced. It used to take its end value from today's price, ignored debt, ran on banks and mixed currencies. Scores from before and after that change are not comparable.
 
 ## Branching and contributing
 

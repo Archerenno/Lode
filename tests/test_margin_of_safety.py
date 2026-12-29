@@ -28,8 +28,14 @@ def test_graham_follows_the_setting(half_margin):
     assert bg.run("X", 4.4, 8.51, 2, 0) == 0
 
 
-def test_dcf_follows_the_setting(half_margin):
-    assert dc.value_range(1000, 2000, 200) == (600, 1100)
+def test_dcf_follows_the_setting(half_margin, fake_market):
+    # equity value 1165.24, buy price 582.62
+    info = {"sector": "Industrials", "totalCash": 50, "totalDebt": 200,
+            "currency": "NZD", "financialCurrency": "NZD"}
+    fake_market("BELOW", info=dict(info, marketCap=582), free_cash_flow=100)
+    fake_market("ABOVE", info=dict(info, marketCap=583), free_cash_flow=100)
+    assert dc.run("BELOW") == 1
+    assert dc.run("ABOVE") == 0
 
 
 def test_dividend_model_follows_the_setting(half_margin):
