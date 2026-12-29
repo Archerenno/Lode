@@ -107,3 +107,12 @@ Run from the repo root in Bash, with the environment from `docs/TESTING_AND_EVAL
 **Not yet.** The new model itself is sound, and every acceptance criterion is met with automated tests. I suggest one change on this branch first: stop converting Yahoo's figures until their units are settled, and score those stocks 0 (§5.1). That departs from the issue, which asks for conversion, so it is your decision.
 
 Merging as it is would also be defensible. It affects eight stocks, and the old model was wrong for them too. If you do, open an issue for §5.1, because row 13 fails until it is fixed.
+
+## Cloud handoff
+Issue: #45
+PR: #46
+Branch: feat/issue-45-dcf-end-value
+Base: dev
+Plan: plan/issue-45-dcf-end-value.md
+Reviewed: e02511fbe4d69c625b6237988db03336da878d9e
+Needs Verify: none
