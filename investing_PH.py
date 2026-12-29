@@ -1,5 +1,6 @@
 import yfinance as yf
 import config
+from inputs import is_positive_number
 
 
 def investing_ph_val(ttm_eps, expected_1y_growth, trailing_PE, curr_price):
@@ -16,5 +17,7 @@ def investing_ph_val(ttm_eps, expected_1y_growth, trailing_PE, curr_price):
 
 def run(ticker, ttm_eps, expected_1y_growth, curr_price, trailing_PE):
     """Run the PH investing screen for one stock."""
+    if not (is_positive_number(ttm_eps) and is_positive_number(trailing_PE)):
+        return 0
     return investing_ph_val(ttm_eps, expected_1y_growth, trailing_PE, curr_price)
 
