@@ -7,7 +7,8 @@ import dividend_discount as dd
 
 
 # One payment of 1.00 in each year of the range, plus any extras. With beta 0 and
-# flat dividends the buy price is 7.00, as above.
+# flat dividends the buy price is 7.00, as worked out in
+# tests/test_dividend_model.py.
 def paid_screen(fake_market, years, extra=None):
     dividends = {f"{year}-06-01": 1.0 for year in years}
     dividends.update(extra or {})

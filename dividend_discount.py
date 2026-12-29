@@ -9,8 +9,9 @@ DIVIDEND_YEARS = 5
 def get_stock_data(ticker_symbol, treasury_10yr):
     """Fetch dividend history and estimate the cost of equity.
 
-    Dividends are totalled by calendar year of payment date, not fiscal year,
-    over the last complete years. The current year is partial, so it is left out.
+    Dividends are totalled by calendar year of ex-dividend date, not fiscal
+    year, over the last complete years. The current year is partial, so it is
+    left out.
     """
     this_year = dt.date.today().year
     divs_dict = {str(year): 0 for year in range(this_year - DIVIDEND_YEARS, this_year)}

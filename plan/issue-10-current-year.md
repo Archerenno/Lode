@@ -21,7 +21,7 @@ Issue #10. Depends on #1 (test harness), already merged.
   including the tests in #33 and #34.
 
 ## Assumptions
-- ASSUMED: calendar years (because payment dates are all the model has, and the old code already grouped by calendar year).
+- ASSUMED: calendar years (because ex-dividend dates are all the model has, and the old code already grouped by calendar year).
 - ASSUMED: "today" is the local date of the machine running the scan (because the project has no time zone setting).
 - ASSUMED: the year that has just ended counts as complete from 1 January (because the criterion asks for complete years, with no reporting lag).
 - ASSUMED: year counts in `investing_PH.py` and `investing_w_tom.py` stay as they are (because they are not calendar year literals and the issue does not name them).
