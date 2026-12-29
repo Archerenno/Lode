@@ -98,7 +98,7 @@ Run from the repo root in Bash, with the environment from `docs/TESTING_AND_EVAL
 
 ### Verification run
 - Skipped (--skip-verify)
-- The Verify stage has not run, so the rows stay `pending`. Separately, all 11 rows were run by hand on your laptop on 2026-12-29 at commit `4dbda90`, and each gave exactly the expected output, including row 11 on live data. No code has changed since.
+- The Verify stage has not run, so the rows stay `pending`. Separately, the Claude session coordinating this work ran all 11 rows on your laptop on 2026-12-29, outside the Verify stage, at commit `4dbda90`, and each gave exactly the expected output, including row 11 on live data. No code has changed since.
 - The full test suite was run again for this summary, and all 170 tests passed.
 
 ## 8. Ready to merge? / Suggested further changes?
