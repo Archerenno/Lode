@@ -52,7 +52,9 @@ STOCK = dict(
     growth=0.15,
 )
 INFO = {"shortName": "Loss Co", "currentPrice": 5, "trailingEps": 2,
-        "trailingPE": 10, "marketCap": 1000, "totalCash": 0, "beta": 0}
+        "trailingPE": 10, "beta": 0,
+        "marketCap": 500, "totalCash": 0, "totalDebt": 0,
+        "sector": "Industrials", "currency": "NZD", "financialCurrency": "NZD"}
 
 
 @pytest.mark.parametrize("changes, score", [

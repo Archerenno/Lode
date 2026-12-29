@@ -1,77 +1,42 @@
 import yfinance as yf
 import math
 import config
+import inputs
 
 millnames = ['',' Thousand',' Million',' Billion',' Trillion']
 
-# How many years of free cash flow to project before the terminal value.
+# How many years of free cash flow to project before the end value.
 YEARS = 10
 
 
 def get_stock_data(ticker_symbol):
-    """Fetch free cash flow, market cap, and cash balances for a ticker."""
+    """Fetch the latest free cash flow and the company info for a ticker."""
     stock = yf.Ticker(ticker_symbol)
-    
+
     cashflow_dict = stock.get_cashflow(as_dict=True, pretty=True)
     if cashflow_dict:
-        free_cash_flow = list(cashflow_dict.items())[0][1]['Free Cash Flow']
+        free_cash_flow = list(cashflow_dict.values())[0].get('Free Cash Flow')
     else:
         free_cash_flow = None
-    market_cap = stock.info.get('marketCap', None)
-    cash_assets = stock.info.get('totalCash', None)
 
-    return free_cash_flow, market_cap, cash_assets
+    return free_cash_flow, stock.info
 
 
-def growth_10percent(fcf, price_to_fcf):
-    """Project free cash flow at 10 percent growth and discount it."""
-    fcf_list = [fcf]
-    for i in range(YEARS):
-        fcf *= 1.1
-        fcf_list.append(fcf)
-    fcf_final = fcf_list[-1]
-    i = 0
-    discounted_15percent_list = [-1]
-    for fcf in fcf_list:
-        if i != 0:
-            discounted = fcf / (1.15 ** i)
-            discounted_15percent_list.append(discounted)
-        i += 1
-    terminal_value = fcf_final * price_to_fcf
-    discounted_term_value = terminal_value / (1.15 ** YEARS)
-    discounted_15percent_list.append(discounted_term_value)
-    intrinsic_value = sum(discounted_15percent_list[1:])
-    return intrinsic_value
-    
+def equity_value(fcf, cash, debt):
+    """Value of the shares: discounted free cash flow plus cash, minus debt.
 
-def growth_15percent(fcf, price_to_fcf):
-    """Project free cash flow at 15 percent growth and discount it."""
-    fcf_list = [fcf]
-    for i in range(YEARS):
-        fcf *= 1.15
-        fcf_list.append(fcf)
-    fcf_final = fcf_list[-1]
-    i = 0
-    discounted_15percent_list = [-1]
-    for fcf in fcf_list:
-        if i != 0:
-            discounted = fcf / (1.15 ** i)
-            discounted_15percent_list.append(discounted)
-        i += 1
-    terminal_value = fcf_final * price_to_fcf
-    discounted_term_value = terminal_value / (1.15 ** YEARS)
-    discounted_15percent_list.append(discounted_term_value)
-    intrinsic_value = sum(discounted_15percent_list[1:])
-    return intrinsic_value
+    Free cash flow grows for YEARS years, then forever at the long-run rate
+    (the Gordon growth formula). The market price plays no part.
+    """
+    growth = 1 + config.DCF_GROWTH_RATE
+    discount = 1 + config.DCF_DISCOUNT_RATE
+    long_run = config.DCF_TERMINAL_GROWTH_RATE
 
-
-def value_range(intrinsic_val_10cent, intrinsic_val_15cent, cash_assets):
-    """Build a discounted value range and include cash on hand."""
-    lower_value_inc_cash = intrinsic_val_10cent + cash_assets
-    upper_value_inc_cash = intrinsic_val_15cent + cash_assets
-    lower_value_mos = lower_value_inc_cash * (1 - config.MARGIN_OF_SAFETY)
-    upper_value_mos = upper_value_inc_cash * (1 - config.MARGIN_OF_SAFETY)
-    return lower_value_mos, upper_value_mos
+    projected = sum(fcf * growth ** year / discount ** year
+                    for year in range(1, YEARS + 1))
+    end_value = (fcf * growth ** YEARS * (1 + long_run)
+                 / (config.DCF_DISCOUNT_RATE - long_run))
+    return projected + end_value / discount ** YEARS + cash - debt
 
 
 def millify(n):
@@ -84,24 +49,32 @@ def millify(n):
 
 
 
-def result(lower_value, upper_value, market_cap, ticker):
-    """Return a simple pass or fail result for the DCF screen."""
-    if market_cap >= upper_value:
-        return 0
-    elif market_cap <= lower_value:
-        return 1
-    else:
-        return 1
-
-
-
 def run(ticker):
-    """Run the discounted cash flow screen for one stock."""
-    free_cash_flow, market_cap, cash_assets = get_stock_data(ticker)
-    if market_cap is None or cash_assets is None or free_cash_flow is None:
+    """Run the discounted cash flow screen for one stock.
+
+    Returns 1 if the market cap is below the buy price. Returns 0 if it isn't,
+    or if the model doesn't apply to the stock.
+    """
+    free_cash_flow, info = get_stock_data(ticker)
+    sector = info.get('sector')
+    market_cap = info.get('marketCap')
+    cash = info.get('totalCash')
+    debt = info.get('totalDebt')
+    trading_currency = info.get('currency')
+    reporting_currency = info.get('financialCurrency')
+
+    # Operating cash flow of a bank or lender mostly reflects deposits and loans.
+    if not sector or sector == 'Financial Services':
         return 0
-    price_to_fcf = market_cap/free_cash_flow
-    intrinsic_val_10cent = growth_10percent(free_cash_flow, price_to_fcf)
-    intrinsic_val_15cent = growth_15percent(free_cash_flow, price_to_fcf)
-    lower_value, upper_value = value_range(intrinsic_val_10cent, intrinsic_val_15cent, cash_assets)
-    return result(lower_value, upper_value, market_cap, ticker)
+    if not (inputs.is_positive_number(free_cash_flow)
+            and inputs.is_positive_number(market_cap)
+            and inputs.is_finite_number(cash)
+            and inputs.is_finite_number(debt)):
+        return 0
+    # Yahoo's figures for companies that report in another currency are not
+    # reliably in either one, so those are not valued. See docs/TODO.md.
+    if not trading_currency or trading_currency != reporting_currency:
+        return 0
+
+    value = equity_value(free_cash_flow, cash, debt)
+    return 1 if market_cap < value * (1 - config.MARGIN_OF_SAFETY) else 0
