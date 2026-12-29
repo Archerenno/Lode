@@ -23,7 +23,7 @@ A small Python project for screening stocks with a few value-investing models. T
 - `tests/` - offline test suite, run with `python -m pytest`
 - `benjamin_graham.py` - Benjamin Graham style valuation check
 - `discounted_cashflow.py` - free cash flow based valuation
-- `dividend_discount.py` - dividend discount model, using dividends from the last five complete calendar years (by payment date, not company fiscal year; the current year is left out)
+- `dividend_discount.py` - dividend discount model, using dividends from the last five complete calendar years (by ex-dividend date, not company fiscal year; the current year is left out, so the window moves every 1 January)
 - `peter_lynch.py` - Peter Lynch style valuation check
 - `investing_PH.py` - InvestingPH model
 - `investing_w_tom.py` - Investing with Tom model
