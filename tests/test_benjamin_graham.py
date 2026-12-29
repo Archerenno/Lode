@@ -1,3 +1,5 @@
+import pytest
+
 import benjamin_graham as bg
 
 # Zero growth and a 4.4% AAA yield, so the formula reduces to
@@ -6,7 +8,7 @@ import benjamin_graham as bg
 
 
 def run(price):
-    return bg.run("X", AAA_bond_yield=4.4, curr_price=price, ttm_eps=2,
+    return bg.run("X", AAA_bond_yield=0.044, curr_price=price, ttm_eps=2,
                   expected_1y_growth=0)
 
 
@@ -20,10 +22,18 @@ def test_fails_just_above_the_buy_price():
 
 def test_value_scales_down_with_a_higher_bond_yield():
     # Doubling the yield to 8.8% halves the value to 8.50, buy price 5.95.
-    assert bg.run("X", 8.8, 5.94, 2, 0) == 1
-    assert bg.run("X", 8.8, 5.96, 2, 0) == 0
+    assert bg.run("X", 0.088, 5.94, 2, 0) == 1
+    assert bg.run("X", 0.088, 5.96, 2, 0) == 0
 
 
 def test_missing_data_fails():
-    assert bg.run("X", 4.4, None, 2, 0) == 0
-    assert bg.run("X", 4.4, 1.0, None, 0) == 0
+    assert bg.run("X", 0.044, None, 2, 0) == 0
+    assert bg.run("X", 0.044, 1.0, None, 0) == 0
+
+
+# EPS 2.00, growth 8%, AAA yield 5.9%:
+#   value     = 2 * (8.5 + 2*8) * 4.4 / 5.9 = 36.54
+#   buy price = 36.54 * (1 - 0.30)          = 25.58
+@pytest.mark.parametrize("price, expected", [(25.57, 1), (25.59, 0)])
+def test_growth_and_yield_are_converted_to_percentages(price, expected):
+    assert bg.run("X", 0.059, price, 2.00, 0.08) == expected

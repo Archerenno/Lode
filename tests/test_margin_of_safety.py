@@ -24,8 +24,8 @@ def half_margin(monkeypatch):
 
 def test_graham_follows_the_setting(half_margin):
     # value 17.00, buy price 8.50
-    assert bg.run("X", 4.4, 8.49, 2, 0) == 1
-    assert bg.run("X", 4.4, 8.51, 2, 0) == 0
+    assert bg.run("X", 0.044, 8.49, 2, 0) == 1
+    assert bg.run("X", 0.044, 8.51, 2, 0) == 0
 
 
 def test_dcf_follows_the_setting(half_margin):
