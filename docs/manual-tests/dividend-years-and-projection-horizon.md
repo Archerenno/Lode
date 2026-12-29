@@ -10,6 +10,9 @@ years. The cash flow model projects ten years ahead.
 - "Today" is the local date of the computer running the scan. A year counts as
   complete from the following 1 January, so the same stock can score differently
   on 31 December and 1 January.
+- The automated tests run as if today were 15 June 2025. The freeze does not reach
+  a module that uses `from datetime import date`, as `master.py` does for the CSV
+  file name.
 
 Set up the environment as described in
 [Local verification setup](../TESTING_AND_EVALUATION.md#local-verification-setup)
@@ -22,5 +25,5 @@ Windows). Only the last row needs Yahoo Finance.
 | The window moves on 1 January | `python -c "import datetime as r, types, dividend_discount as d; paid = {f'{y}-06-01': y for y in range(2015, 2035)}; d.yf.Ticker = lambda s: types.SimpleNamespace(dividends=paid, info={}); f = lambda *a: (setattr(d, 'dt', types.SimpleNamespace(date=types.SimpleNamespace(today=lambda: r.date(*a)))), print(d.get_stock_data('X', 0.05)[0])); f(2026, 12, 31); f(2027, 1, 1)"` (each made-up dividend equals its year) | Prints `[2021, 2022, 2023, 2024, 2025]`, then `[2022, 2023, 2024, 2025, 2026]` | cli |
 | The cash flow projection is ten years long, and one setting changes it | `python -c "import discounted_cashflow as d; print(round(d.growth_15percent(100, 10))); d.YEARS = 5; print(round(d.growth_15percent(100, 10)))"` | Prints `2000`, then `1500` | cli |
 | No year is written into the code | `git grep -nE "20[0-9][0-9]" -- '*.py' ':!tests'` | Prints nothing and exits 1 | cli |
-| The README says which kind of year is used | `grep "last five complete calendar years" README.md` | Prints the `dividend_discount.py` line, which says calendar years by ex-dividend date, not company fiscal year, with the current year left out | cli |
+| The README says which kind of year is used | `grep "last five complete calendar years" README.md` | Prints two lines. The first, for `dividend_discount.py`, says calendar years by ex-dividend date, not company fiscal year, with the current year left out. The second says when the model scores `0` | cli |
 | The dividend years are filled in from live data (needs Yahoo Finance) | `python -c "import dividend_discount as d; print(d.get_stock_data('SPK.NZ', 0.0478)[0])"` | Exits 0 and prints a list of five numbers, all above 0 | cli |

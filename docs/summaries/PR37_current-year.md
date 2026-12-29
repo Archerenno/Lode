@@ -3,7 +3,7 @@
 ## 1. Criticality
 Criticality: med
 
-- Technical risk: med, because the PR needed more than one review round: round 2 declined it over a wrongly named date in a code comment (§5.1). The logic did not change. If the window were wrong, a stock could gain or lose one point out of six in its value score. Nothing is stored except a CSV that can be regenerated, so reverting the PR and rescanning puts everything right. The window and the projection length both have regression tests.
+- Technical risk: med, because the PR needed more than one review round, five in all (§5.1). None of them found a fault in the calculation. If the window were wrong, a stock could gain or lose one point out of six in its value score. Nothing is stored except a CSV that can be regenerated, so reverting the PR and rescanning puts everything right. The window and the projection length both have regression tests.
 - Design decisions: med. The dividend model, one of six, now judges stocks on recent dividends and its window moves every year (§3.1). Users may see a score change, but the model works the same way.
 - Considered higher: high for design, because a core rule users rely on would count. It didn't apply: the rule is still "the last five years of dividends", and this makes the code follow it. High for technical risk didn't apply, because reverting undoes any harm.
 - Criteria resting only on testing-table rows: 5 (the documentation half of the first criterion)
@@ -20,7 +20,7 @@ The discounted cash flow model projects ten years ahead, but its loops counted f
 Every test now runs as if it were 15 June 2025, unless it picks another date. Without this, the existing dividend tests would start failing as the window moved.
 
 ### 2.4 Compared with the plan
-Built as planned. The plan first called Yahoo's dates payment dates. That wording has been corrected (§5.1).
+Built as planned, with one addition after `dev` was merged in. #34 (dividend crash) had changed the same function, so the merge keeps #34's handling of failed dividend fetches and this branch's moving window. A stock whose dividends can't be fetched still scores 0 instead of stopping the scan. A test was also added for a company that pays more than one dividend in a year, because no earlier test noticed if only one of them was counted.
 
 ## 3. Design decisions
 
@@ -48,23 +48,28 @@ There is no waiting period, and "today" is the local date of the computer runnin
 ### 5.1 Dividends count by ex-dividend date
 Yahoo's dates are ex-dividend dates, when a buyer stops qualifying for the dividend. Payment usually follows weeks later, so a dividend that goes ex in December and is paid in January counts in the earlier year. The old code grouped them the same way.
 
-The code comment, plan and PR description first said "payment date", and review round 2 declined the PR for it. Commit 021ba55 corrected all three, plus an unrelated reference in a test comment, and round 3 approved. Nothing is left to fix here.
+Review went as follows:
+- **Round 2** declined the PR because the code comment, plan and PR description said "payment date". Commit 021ba55 corrected them and round 3 approved.
+- **Round 4** declined it only because #34 had merged into `dev` and now conflicted. The human asked for the conflict to be resolved and approved more rounds.
+- **Round 5**, on the merged code, approved with one correction to a manual test's expected output (§6).
+
+Nothing is left to fix here.
 
 ### 5.2 Merging with the other PRs
-**#35** (Lynch model) has merged into `dev` since this branch started. This branch still merges cleanly with `dev`, and the merged suite passes with 122 tests. The round 3 reviewer ran that, and I repeated it with the same result. `dev` has not been merged into the branch.
+#34 (dividend crash) and #35 (Lynch model) are merged into `dev`, and `dev` is merged into this branch, so this PR merges cleanly. The combined suite passes with 146 tests.
 
-#33, #34 and #36 are still open. I test-merged this branch with each one separately, in temporary copies. These copies did not include #35, so no combination of `dev`, this branch and another open PR has been tested.
+Three other PRs are open. I checked each one separately against this branch in throwaway copies; no copy combined two of them.
 
-- **#33** (cost of equity): the code merges cleanly and the combined 67 tests pass.
-- **#36** (Graham model): the code merges cleanly and the combined 63 tests pass.
-- **#33 and #36** each conflict in one line of `docs/manual-tests/margin-of-safety-and-test-suite.md`, the "full suite passes" row, because they name a test count. They have the same conflict with `dev` already, whether or not this PR merges. Keep the wording without a count.
-- **#34** (dividend crash) conflicts in `dividend_discount.py`. Whichever merges second needs the fix written in this PR's description. The builder reports 75 passing tests with that fix; I did not repeat it. Keeping only #34's side would bring back the fixed 2020 to 2024 window, which the tests here would catch. #34's README line naming "2020 to 2024" won't conflict and no test catches it, so it must be reworded by hand.
+- **#33** (cost of equity) edits the same file, `dividend_discount.py`, but the code merges cleanly and all 161 combined tests pass. One of its manual tests will break: in `docs/manual-tests/dividend-discount-model.md`, the row for a flat dividend of 1.00 uses dividends from 2020 to 2024. With this PR merged it prints `0 0` instead of `1 0`. The next row, for growing dividends, still prints `0`, but only because years are missing, so it no longer tests growth. Both need years counted back from today. I tried that on the first row and it printed `1 0`.
+- **#36** (Graham model) has no code conflict, but 9 of the 157 combined tests fail. The same 9 fail when #36 is combined with `dev` alone, so this PR is not the cause. They are tests from #34 and #35 that expect a total score one point higher than they get. #36 needs to bring in `dev` and settle them.
+- **#42** (scan snapshots) conflicts in the import lines at the top of `dividend_discount.py`. With both sides kept, all 168 combined tests pass.
+- **#33 and #36** also each conflict in `docs/NEXT_STEPS.md`, `docs/TODO.md` and `docs/manual-tests/margin-of-safety-and-test-suite.md`. They have the same conflicts with `dev` already, so merging this PR adds none. In the last file, keep the wording without a test count.
 
 ## 6. Docs updated
 
-- `README.md`: the dividend model's line now says ex-dividend date and that the window moves each 1 January.
-- `docs/manual-tests/dividend-years-and-projection-horizon.md`: new, with the date rules and the table below.
-- `docs/manual-tests/margin-of-safety-and-test-suite.md`: the test suite row no longer names a test count, which was out of date. Same wording as #34 and #35.
+- `README.md`: the dividend model's line now says ex-dividend date and that the window moves each 1 January. The note on when the model scores `0` no longer names 2020 to 2024.
+- `docs/manual-tests/dividend-years-and-projection-horizon.md`: new, with the date rules, the limit of the test date freeze (§4) and the table below. The README row now expects two lines, because the reworded note also matches its search.
+- `docs/manual-tests/dividend-model-missing-data.md`: the last two rows, from #34, used dividends from 2020 to 2024. They now count years back from today.
 
 ## 7. Manual testing for this branch
 
@@ -76,14 +81,16 @@ Run from the repo root in Bash with the environment active. Only row 6 needs Yah
 | The window moves on 1 January | `python -c "import datetime as r, types, dividend_discount as d; paid = {f'{y}-06-01': y for y in range(2015, 2035)}; d.yf.Ticker = lambda s: types.SimpleNamespace(dividends=paid, info={}); f = lambda *a: (setattr(d, 'dt', types.SimpleNamespace(date=types.SimpleNamespace(today=lambda: r.date(*a)))), print(d.get_stock_data('X', 0.05)[0])); f(2026, 12, 31); f(2027, 1, 1)"` (each made-up dividend equals its year) | Prints `[2021, 2022, 2023, 2024, 2025]`, then `[2022, 2023, 2024, 2025, 2026]` | cli | pending |
 | The cash flow projection is ten years long, and one setting changes it | `python -c "import discounted_cashflow as d; print(round(d.growth_15percent(100, 10))); d.YEARS = 5; print(round(d.growth_15percent(100, 10)))"` | Prints `2000`, then `1500` | cli | pending |
 | No year is written into the code | `git grep -nE "20[0-9][0-9]" -- '*.py' ':!tests'` | Prints nothing and exits 1 | cli | pending |
-| The README says which kind of year is used | `grep "last five complete calendar years" README.md` | Prints the `dividend_discount.py` line, which says calendar years by ex-dividend date, not company fiscal year, with the current year left out | cli | pending |
+| The README says which kind of year is used | `grep "last five complete calendar years" README.md` | Prints two lines. The first, for `dividend_discount.py`, says calendar years by ex-dividend date, not company fiscal year, with the current year left out. The second says when the model scores `0` | cli | pending |
 | The dividend years are filled in from live data (needs Yahoo Finance) | `python -c "import dividend_discount as d; print(d.get_stock_data('SPK.NZ', 0.0478)[0])"` | Exits 0 and prints a list of five numbers, all above 0 | cli | pending |
 
 ### Verification run
 - Skipped (--skip-verify)
 
-The Verify stage did not run, so the rows stay pending. I ran all six commands on Linux at commit 021ba55, including the live Yahoo Finance one, and each gave the expected output. The branch's own suite also passes, with 52 tests.
+The Verify stage did not run, so the rows stay pending. I ran all six commands on Linux on the merged code (commit 1498630), including the live Yahoo Finance one. Each gave the output described above. The two changed rows in `dividend-model-missing-data.md` also printed the expected `0` and `1`.
 
 ## 8. Ready to merge? / Suggested further changes?
 
-Ready to merge. No further changes are suggested. If this merges before #34, that PR needs the conflict fix and the README rewording in §5.2.
+Ready to merge. No further changes are suggested on this branch, and nothing has to merge before it.
+
+Merging it leaves follow-up work on two open PRs (§5.2): #33 needs two manual test rows updated, and #42 needs an import conflict resolved. #36's failing tests need fixing whether or not this merges.
