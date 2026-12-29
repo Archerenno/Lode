@@ -13,6 +13,9 @@ years. The cash flow model projects ten years ahead.
 - The automated tests run as if today were 15 June 2025. The freeze does not reach
   a module that uses `from datetime import date`, as `master.py` does for the CSV
   file name.
+- `investing_PH.py` and `investing_w_tom.py` still type in their own five and ten
+  year lengths. They are not dates, so they do not go stale, and were left as they
+  were.
 
 Set up the environment as described in
 [Local verification setup](../TESTING_AND_EVALUATION.md#local-verification-setup)
