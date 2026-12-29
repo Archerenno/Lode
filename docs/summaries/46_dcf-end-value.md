@@ -19,7 +19,7 @@ This model estimates what a company is worth to its shareholders from the cash i
 4. It adds the company's cash and subtracts its debt.
 5. It takes 30% off as a margin of safety. The stock passes if its market value is below that.
 
-As a rule of thumb, the business is worth about 13 times its free cash flow, before cash and debt.
+Roughly, the business is worth about 13 times its free cash flow, before cash and debt.
 
 Financial companies, companies without positive free cash flow, companies that report in a different currency from their share price, and companies with missing figures score 0. That looks the same as being too expensive.
 
