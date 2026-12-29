@@ -37,3 +37,13 @@ def test_missing_data_fails():
 @pytest.mark.parametrize("price, expected", [(25.57, 1), (25.59, 0)])
 def test_growth_and_yield_are_converted_to_percentages(price, expected):
     assert bg.run("X", 0.059, price, 2.00, 0.08) == expected
+
+
+@pytest.mark.parametrize("eps", [-2.0, 0])
+def test_non_positive_eps_fails_even_with_steep_negative_growth(eps):
+    # At -10% growth the multiplier 8.5 + 2g is negative, as is a loss.
+    assert bg.run("X", 0.059, 5.0, eps, -0.10) == 0
+
+
+def test_positive_eps_with_steep_negative_growth_fails():
+    assert bg.run("X", 0.059, 0.01, 2.0, -0.05) == 0

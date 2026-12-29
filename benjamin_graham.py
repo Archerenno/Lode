@@ -24,7 +24,8 @@ def benj_graham(ttm_eps, curr_AAA_bond_yield, expected_1y_growth, curr_price, ti
 
 def run(ticker, AAA_bond_yield, curr_price, ttm_eps, expected_1y_growth):
     """Run the Benjamin Graham screen for one stock."""
-    if ttm_eps is None or curr_price is None:
+    # A loss times the negative multiplier of steep negative growth looks like value.
+    if ttm_eps is None or ttm_eps <= 0 or curr_price is None:
         return 0
     else:
         return benj_graham(ttm_eps, AAA_bond_yield, expected_1y_growth, curr_price, ticker)
