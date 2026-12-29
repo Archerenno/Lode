@@ -94,3 +94,12 @@ The Verify stage did not run, so the rows stay pending. I ran all six commands o
 Ready to merge. No further changes are suggested on this branch, and nothing has to merge before it.
 
 Merging it leaves follow-up work on two open PRs (§5.2): #33 needs two manual test rows updated, and #42 needs an import conflict resolved. #36's failing tests need fixing whether or not this merges.
+
+## Cloud handoff
+Issue: #10
+PR: #37
+Branch: feat/issue-10-current-year
+Base: dev
+Plan: plan/issue-10-current-year.md
+Reviewed: cfbbaaafe3afaedb91a89713533bb82257925139
+Needs Verify: none
