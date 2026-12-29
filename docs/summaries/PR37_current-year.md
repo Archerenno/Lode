@@ -3,9 +3,9 @@
 ## 1. Criticality
 Criticality: med
 
-- Technical risk: low. If the window were wrong, a stock could gain or lose one point out of six in its value score. Nothing is stored except a CSV that can be regenerated, so reverting the PR and rescanning puts everything right. The window and the projection length both have regression tests.
+- Technical risk: med, because the PR needed more than one review round: round 2 declined it over a wrongly named date in a code comment (§5.1). The logic did not change. If the window were wrong, a stock could gain or lose one point out of six in its value score. Nothing is stored except a CSV that can be regenerated, so reverting the PR and rescanning puts everything right. The window and the projection length both have regression tests.
 - Design decisions: med. The dividend model, one of six, now judges stocks on recent dividends and its window moves every year (§3.1). Users may see a score change, but the model works the same way.
-- Considered higher: high for design, because a core rule users rely on would count. It didn't apply: the rule is still "the last five years of dividends", and this makes the code follow it. Med for technical risk was also considered, because no automated test covers the calendar year note. That is one line of documentation, checked by row 5.
+- Considered higher: high for design, because a core rule users rely on would count. It didn't apply: the rule is still "the last five years of dividends", and this makes the code follow it. High for technical risk didn't apply, because reverting undoes any harm.
 - Criteria resting only on testing-table rows: 5 (the documentation half of the first criterion)
 
 ## 2. What was built
@@ -20,7 +20,7 @@ The discounted cash flow model projects ten years ahead, but its loops counted f
 Every test now runs as if it were 15 June 2025, unless it picks another date. Without this, the existing dividend tests would start failing as the window moved.
 
 ### 2.4 Compared with the plan
-Built as planned. One reason given in the plan is inaccurate: see §5.1.
+Built as planned. The plan first called Yahoo's dates payment dates. That wording has been corrected (§5.1).
 
 ## 3. Design decisions
 
@@ -45,17 +45,20 @@ There is no waiting period, and "today" is the local date of the computer runnin
 
 ## 5. Anything the human should check
 
-### 5.1 The code comment names the wrong date
-The comment in `get_stock_data` says dividends are grouped by payment date, and the plan and PR description say the same. Yahoo's dates are ex-dividend dates, when a buyer stops qualifying for the dividend, and payment usually follows weeks later. A dividend that goes ex in December and is paid in January therefore counts in the earlier year. The grouping is the same as before this PR and only the wording is wrong. I corrected the README, but this stage can't change code, so the comment still needs a one-word fix.
+### 5.1 Dividends count by ex-dividend date
+Yahoo's dates are ex-dividend dates, when a buyer stops qualifying for the dividend. Payment usually follows weeks later, so a dividend that goes ex in December and is paid in January counts in the earlier year. The old code grouped them the same way.
 
-### 5.2 Merging with the other open PRs
-I test-merged this branch with each of the four, without pushing anything:
+The code comment, plan and PR description first said "payment date", and review round 2 declined the PR for it. Commit 021ba55 corrected all three, plus an unrelated reference in a test comment, and round 3 approved. Nothing is left to fix here.
 
-- **#33** (cost of equity) merges cleanly, and the combined 67 tests pass.
-- **#34** (dividend crash) conflicts in `dividend_discount.py`. Whichever merges second needs the fix written in this PR's description. Keeping only #34's side would bring back the fixed 2020 to 2024 window. The tests here would catch that. Its README line naming "2020 to 2024" won't conflict and no test catches it, so it must be reworded by hand.
-- **#35** and **#36** merge cleanly. Their combined tests were not run.
+### 5.2 Merging with the other PRs
+**#35** (Lynch model) has merged into `dev` since this branch started. This branch still merges cleanly with `dev`, and the merged suite passes with 122 tests. The round 3 reviewer ran that, and I repeated it with the same result. `dev` has not been merged into the branch.
 
-These checks came before this summary's doc edits. #33 also edits the "full suite passes" row in `docs/manual-tests/margin-of-safety-and-test-suite.md`, so expect a small conflict there. Keep this branch's wording.
+#33, #34 and #36 are still open. I test-merged this branch with each one separately, in temporary copies. These copies did not include #35, so no combination of `dev`, this branch and another open PR has been tested.
+
+- **#33** (cost of equity): the code merges cleanly and the combined 67 tests pass.
+- **#36** (Graham model): the code merges cleanly and the combined 63 tests pass.
+- **#33 and #36** each conflict in one line of `docs/manual-tests/margin-of-safety-and-test-suite.md`, the "full suite passes" row, because they name a test count. They have the same conflict with `dev` already, whether or not this PR merges. Keep the wording without a count.
+- **#34** (dividend crash) conflicts in `dividend_discount.py`. Whichever merges second needs the fix written in this PR's description. The builder reports 75 passing tests with that fix; I did not repeat it. Keeping only #34's side would bring back the fixed 2020 to 2024 window, which the tests here would catch. #34's README line naming "2020 to 2024" won't conflict and no test catches it, so it must be reworded by hand.
 
 ## 6. Docs updated
 
@@ -79,8 +82,8 @@ Run from the repo root in Bash with the environment active. Only row 6 needs Yah
 ### Verification run
 - Skipped (--skip-verify)
 
-The Verify stage did not run, so the rows stay pending. While writing them I ran all six commands once on Linux and each gave the expected output.
+The Verify stage did not run, so the rows stay pending. I ran all six commands on Linux at commit 021ba55, including the live Yahoo Finance one, and each gave the expected output. The branch's own suite also passes, with 52 tests.
 
 ## 8. Ready to merge? / Suggested further changes?
 
-Ready to merge. One small change is suggested first: in the `get_stock_data` comment, replace "payment date" with "ex-dividend date" (§5.1). It doesn't affect results.
+Ready to merge. No further changes are suggested. If this merges before #34, that PR needs the conflict fix and the README rewording in §5.2.
