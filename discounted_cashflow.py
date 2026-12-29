@@ -22,19 +22,6 @@ def get_stock_data(ticker_symbol):
     return free_cash_flow, stock.info
 
 
-def get_exchange_rate(from_currency, to_currency):
-    """Units of to_currency per one from_currency, or None if unavailable."""
-    if from_currency == to_currency:
-        return 1
-    pair = f"{from_currency}{to_currency}=X"
-    try:
-        rate = yf.Ticker(pair).info.get('regularMarketPrice')
-    except Exception as error:
-        print(f"Could not fetch the exchange rate {pair}: {error}")
-        return None
-    return rate if inputs.is_positive_number(rate) else None
-
-
 def equity_value(fcf, cash, debt):
     """Value of the shares: discounted free cash flow plus cash, minus debt.
 
@@ -84,13 +71,10 @@ def run(ticker):
             and inputs.is_finite_number(cash)
             and inputs.is_finite_number(debt)):
         return 0
-    if not (trading_currency and reporting_currency):
+    # Yahoo's figures for companies that report in another currency are not
+    # reliably in either one, so those are not valued. See docs/TODO.md.
+    if not trading_currency or trading_currency != reporting_currency:
         return 0
 
-    # The accounts may be in another currency from the share price.
-    rate = get_exchange_rate(reporting_currency, trading_currency)
-    if rate is None:
-        return 0
-
-    value = equity_value(free_cash_flow * rate, cash * rate, debt * rate)
+    value = equity_value(free_cash_flow, cash, debt)
     return 1 if market_cap < value * (1 - config.MARGIN_OF_SAFETY) else 0

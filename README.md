@@ -85,14 +85,15 @@ In code, read it as `config.MARGIN_OF_SAFETY` rather than with `from config impo
 
 The model grows the latest free cash flow (FCF) by 10% a year for ten years, adds an end value for the years after that (the Gordon growth formula, with 2.5% long-run growth), and discounts both at 15% a year, the return asked for. It then adds cash and subtracts total debt. A stock passes if its market cap is below that equity value less the margin of safety. Today's price plays no part in the value.
 
-The three rates are `DCF_GROWTH_RATE`, `DCF_DISCOUNT_RATE` and `DCF_TERMINAL_GROWTH_RATE` in `config.py`. If a company reports in a different currency from the one its shares trade in, FCF, cash and debt are converted at Yahoo's current exchange rate. That conversion is not reliable yet, because Yahoo's figures for those companies are not always in the currency it names (see [docs/TODO.md](docs/TODO.md)). Companies that report in the currency they trade in are not affected.
+The three rates are `DCF_GROWTH_RATE`, `DCF_DISCOUNT_RATE` and `DCF_TERMINAL_GROWTH_RATE` in `config.py`.
 
 The model does not apply, and scores `0`, if:
 
 - the sector is Financial Services or missing
 - FCF is zero, negative or missing
 - market cap, cash or total debt is missing
-- either currency is missing, or the currencies differ and no exchange rate is available
+- either currency is missing
+- the company reports in a different currency from the one its shares trade in, because Yahoo's figures for such companies are not reliably in the currency it names (see [docs/TODO.md](docs/TODO.md))
 
 ## Output
 

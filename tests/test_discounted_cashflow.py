@@ -81,38 +81,25 @@ def test_value_follows_the_horizon(monkeypatch):
     assert dc.equity_value(100, 0, 0) == pytest.approx(1320)
 
 
-# FCF, cash and debt in AUD at 1.10 are FCF 110, cash 55, debt 220 in NZD:
-# equity value 1281.76, buy price 897.23.
-@pytest.mark.parametrize("market_cap, score", [(897, 1), (898, 0)])
-def test_reporting_currency_is_converted(fake_market, market_cap, score):
-    fake_market("AUDNZD=X", info={"regularMarketPrice": 1.10})
-    assert screen(fake_market, financialCurrency="AUD",
-                  marketCap=market_cap) == score
-    assert screen(fake_market, fcf=110, totalCash=55, totalDebt=220,
-                  marketCap=market_cap) == score
+@pytest.mark.parametrize("currency", ["NZD", "AUD"])
+def test_matching_currencies_can_pass(fake_market, currency):
+    assert screen(fake_market, currency=currency,
+                  financialCurrency=currency) == 1
 
 
-@pytest.mark.parametrize("rate", [None, 0, -1.1, NAN, "Infinity"])
-def test_no_usable_exchange_rate_fails(fake_market, rate):
-    fake_market("AUDNZD=X", info={"regularMarketPrice": rate})
-    assert screen(fake_market, financialCurrency="AUD") == 0
+# The same stock scores 0 when the currencies differ. The fake market fails the
+# test on any unknown symbol, so this also shows no "=X" rate is requested.
+@pytest.mark.parametrize("trading, reporting", [("NZD", "AUD"), ("AUD", "NZD")])
+def test_different_currencies_fail(fake_market, trading, reporting):
+    assert screen(fake_market, currency=trading,
+                  financialCurrency=reporting) == 0
 
 
-def test_failed_exchange_rate_fetch_fails_and_says_so(fake_market, capsys):
-    class Failing:
-        @property
-        def info(self):
-            raise ConnectionError("no connection")
-
-    pair = fake_market("AUDNZD=X")
-    pair.__class__ = Failing
-    assert screen(fake_market, financialCurrency="AUD") == 0
-    assert "AUDNZD=X" in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("currency", ["currency", "financialCurrency"])
-def test_unknown_currency_fails(fake_market, currency):
-    assert screen(fake_market, **{currency: None}) == 0
+@pytest.mark.parametrize("missing", [
+    ["currency"], ["financialCurrency"], ["currency", "financialCurrency"],
+])
+def test_unknown_currency_fails(fake_market, missing):
+    assert screen(fake_market, **dict.fromkeys(missing)) == 0
 
 
 @pytest.mark.parametrize("sector", ["Financial Services", None])
