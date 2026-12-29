@@ -1,6 +1,6 @@
-import datetime as dt
 import yfinance as yf
 import config
+import datetime as dt
 
 # How many complete calendar years of dividends the model looks at.
 DIVIDEND_YEARS = 5
