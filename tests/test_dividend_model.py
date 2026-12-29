@@ -37,4 +37,3 @@ def test_price_equal_to_the_buy_price_fails():
 
 def test_missing_price_fails(fake_market):
     assert screen(fake_market, None) == 0
-
