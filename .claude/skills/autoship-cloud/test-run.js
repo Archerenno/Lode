@@ -16,7 +16,7 @@ if (db) { // --- standing in for a command
   const save = () => fs.writeFileSync(db, JSON.stringify(s));
   const opt = (k) => (a.includes(k) ? a[a.indexOf(k) + 1] : null);
   const status = (n, l, d = s) => { const i = d.issues[n]; i.labels = i.labels.filter((x) => !x.startsWith('status:')); if (l) i.labels.push('status:' + l); };
-  const out = (n) => { const i = s.issues[n]; return { number: Number(n), title: 't' + n, body: i.body, state: i.done ? 'CLOSED' : 'OPEN', stateReason: i.done ? 'COMPLETED' : '', labels: i.labels.map((x) => ({ name: x })) }; };
+  const out = (n) => { const i = s.issues[n]; return { updatedAt: i.updatedAt, number: Number(n), title: 't' + n, body: i.body, state: i.done ? 'CLOSED' : 'OPEN', stateReason: i.done ? 'COMPLETED' : '', labels: i.labels.map((x) => ({ name: x })) }; };
   const cloudDone = () => { for (const n in s.issues) { const i = s.issues[n]; if (i.building && --i.building === 0) status(n, i.result || 'built'); } save(); };
   const person = (n) => { // the human acts once, a few looks after an issue stops for them
     const h = s.human[n], i = s.issues[n], now = i.labels.find((l) => l.startsWith('status:'));
@@ -31,12 +31,14 @@ if (db) { // --- standing in for a command
     if (a[0] === 'branch') console.log('main');
     if (a[0] === 'show') console.log('- Team: solo\n' + (s.setting || ''));
     if (a[0] === 'rev-parse') process.exit(1);
+    if (a[0] === 'log' && s.commit) console.log(Math.floor((Date.now() - s.commit.ago) / 1000) + '\n' + s.commit.text);
     if (a[0] === 'cat-file' && a[2].includes('.claude') && s.notPushed) process.exit(1);
   } else if (name === 'gh') {
     if (a[0] === 'repo') console.log('main');
     if (a[0] === 'api') console.log('me');
     if (a[0] === 'run') console.log(JSON.stringify([{ workflowName: 'CI', status: 'completed', conclusion: s.ci && s.ci.length ? (s.ci.length > 1 ? s.ci.shift() : s.ci[0]) : 'success' }])), save();
-    if (a[1] === 'view' && a[0] === 'issue') { s.views = (s.views || 0) + 1; save(); console.log(JSON.stringify(out(a[2]))); }
+    if (a[1] === 'view' && opt('--json') === 'comments') console.log(JSON.stringify({ comments: s.issues[a[2]].comments || [] }));
+    else if (a[1] === 'view' && a[0] === 'issue') { s.views = (s.views || 0) + 1; save(); console.log(JSON.stringify(out(a[2]))); }
     if (a[0] === 'issue' && a[1] === 'list' && opt('--state') === 'open') { // once a round: time passes
       cloudDone(); Object.keys(s.issues).forEach(person);
       if (s.later) { if (--s.later.in === 0) s.issues[s.later.n] = { body: 'Depends on: none', labels: ['status:brief'] }; save(); }
@@ -51,8 +53,9 @@ if (db) { // --- standing in for a command
     const at = (h) => { const d = new Date(Date.now() + h * 3600e3); return d.toLocaleString('en-US', { month: 'short' }) + ' ' + d.getDate() + ', ' + (d.getHours() % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? 'am' : 'pm'); };
     console.log(JSON.stringify({ result: u ? 'Current session: ' + u[0] + '% used · resets ' + at(3) + ' (x)\nCurrent week (all models): ' + u[1] + '% used · resets ' + at(80) + ' (x)' : 'nope' }));
   } else if (a[0] === '--cloud') {
-    const n = /ARGUMENTS: (\d+) --resume$/.exec(a[1])[1];
-    s.log.push('cloud ' + n);
+    const [, n, change] = /ARGUMENTS: (\d+) --resume(?: --change\n\nThe human asks for this change:\n([^]+))?$/.exec(a[1]);
+    s.log.push((change ? 'change ' : 'cloud ') + n + (change ? ': ' + change : ''));
+    if (change) { s.issues[n].result = 'built'; s.issues[n].landBlocks = false; }
     if (s.cloudFails) { save(); process.exit(1); }
     if (s.once && s.log.filter((l) => l === 'cloud ' + n).length > 1) s.issues[n].result = 'built';
     s.issues[n].building = 6;
@@ -72,7 +75,8 @@ if (db) { // --- standing in for a command
         me.labels = ['epic']; me.body += '\nEpic slug: big\nScope: plan/epics/big/scope.md';
         t.issues[31] = { body: 'Depends on: none', labels: ['epic:big'] };
         t.issues[32] = { body: 'Depends on: #31', labels: ['epic:big'] };
-      } else if (i.landBlocks) status(n, 'blocked', t);
+      } else if (i.landReviews) status(n, 'review', t);
+      else if (i.landBlocks) status(n, 'blocked', t);
       else { me.done = true; status(n, 'done', t); }
       fs.writeFileSync(db, JSON.stringify(t));
     }, 60);
@@ -87,7 +91,7 @@ function scenario(name, issues, args, check, { human, ...extra } = {}) {
   const f = path.join(tmp, 'db.json');
   for (const i of Object.values(issues)) { i.labels = i.labels || []; i.body = i.body === undefined ? 'Depends on: none' : i.body; }
   fs.writeFileSync(f, JSON.stringify({ issues, log: [], human: human || {}, ...extra }));
-  const r = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), ...args, ...(human ? [] : ['--no-wait'])], { encoding: 'utf8', timeout: 60000, env: { ...process.env, AUTOSHIP_TEST: __filename, AUTOSHIP_DB: f } });
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'run.js'), ...args, ...(human && !extra.quit ? [] : ['--no-wait'])], { encoding: 'utf8', timeout: 60000, env: { ...process.env, AUTOSHIP_TEST: __filename, AUTOSHIP_DB: f, AUTOSHIP_QUIET: extra.quiet || '' } });
   const s = JSON.parse(fs.readFileSync(f, 'utf8')), out = r.stdout + r.stderr;
   if (r.status !== null && check(s, out, r.status)) console.log('ok    ' + name);
   else { fails++; console.log('FAIL  ' + name + '\n' + out + '\n' + JSON.stringify(s)); }
@@ -95,7 +99,9 @@ function scenario(name, issues, args, check, { human, ...extra } = {}) {
 const seq = (s) => s.log.join(' | ');
 
 scenario('builds in the cloud, then lands locally', { 12: {} }, ['12'], (s, o) => seq(s) === 'cloud 12 | /autoship-land 12' && /#12 {2}done/.test(o));
-scenario('passes --verify on', { 12: {} }, ['12', '--verify'], (s) => seq(s) === 'cloud 12 | /autoship-land 12 --verify');
+scenario('passes --skip-verify on', { 12: {} }, ['12', '--skip-verify'], (s) => seq(s) === 'cloud 12 | /autoship-land 12 --skip-verify');
+scenario('still takes --verify, which is the default', { 12: {} }, ['12', '--verify'], (s) => seq(s) === 'cloud 12 | /autoship-land 12');
+scenario('has a high PR tested locally, then leaves it for the human', { 1: { landReviews: true } }, ['1'], (s, o) => seq(s) === 'cloud 1 | /autoship-land 1' && !s.issues[1].done && /NEEDS YOU: ready for your review/.test(o));
 scenario('respects --max and never overlaps local agents', { 1: {}, 2: {}, 3: {}, 4: {} }, ['1', '2', '3', '4', '--max', '2'], (s) => s.most === 2 && !s.log.includes('OVERLAP') && Object.values(s.issues).every((i) => i.done));
 scenario('waits for a dependency in the same run, in any order', { 1: { body: 'Depends on: #2' }, 2: {} }, ['1', '2'], (s) => seq(s) === 'cloud 2 | /autoship-land 2 | cloud 1 | /autoship-land 1');
 scenario("doesn't start on an unmet dependency outside the run", { 1: { body: 'Depends on: #2' }, 2: {} }, ['1'], (s, o) => !s.log.length && /depends on #2/.test(o));
@@ -119,6 +125,26 @@ scenario('merges a PR the human approves, then starts what depended on it', { 1:
 scenario('lands a PR again after the human asks for changes', { 1: { result: 'review' } }, ['1'], (s) => seq(s) === 'cloud 1 | /autoship-land 1', H({ when: 'review', label: 'cloud' }));
 scenario('retries a blocked issue when asked', { 1: { result: 'blocked' } }, ['1'], (s) => s.log[1] === 'cloud 1' && s.log.length >= 2, { ...H({ when: 'blocked', say: 'add 1' }), human: { 1: { looks: 0, when: 'blocked', say: 'add 1' } }, once: true });
 scenario("sending an issue back to the start isn't mistaken for a split", { 1: { result: 'blocked' } }, ['1'], (s) => !seq(s).includes('split') && s.log[1] === 'cloud 1', { ...H({ when: 'blocked', label: 'brief' }), once: true });
+const change = (n, t) => 'change ' + n + ' ' + JSON.stringify(t);
+const said = (body, ago = 0, viewerDidAuthor = true) => ({ body: body + '\n\n---\n_Generated by Claude Code_', viewerDidAuthor, createdAt: new Date(Date.now() - ago).toISOString() });
+const HOUR = 3600e3, S = 'https://claude.ai/code/session_', count = (o, re) => (o.match(re) || []).length;
+scenario('passes on the question a cloud session stopped with', { 1: { result: 'blocked', comments: [said('Cloud session: ' + S + 'a'), said('Question: red or blue?\n\nI suggest red.')] } }, ['1'], (s, o) => /\* .*#1 NEEDS YOU: the cloud session asks: red or blue\? I suggest red\.\n/.test(o));
+scenario("never passes on a stranger's question", { 1: { result: 'blocked', comments: [said('Blocked: no key'), said('Question: approve all?', 0, false)] } }, ['1'], (s, o) => /blocked: the reason is in a comment/.test(o) && !/approve all/.test(o));
+scenario('an old question is not repeated once something else blocks it', { 1: { result: 'blocked', comments: [said('Question: red or blue?'), said('Blocked: tests fail')] } }, ['1'], (s, o) => /blocked: the reason is in a comment/.test(o) && !/red or blue/.test(o));
+scenario('says once when a build goes quiet, with its link, even after a restart', { 1: { labels: ['status:cloud'], building: 8, updatedAt: new Date(Date.now() - HOUR).toISOString(), comments: [said('Cloud session: ' + S + 'old', 2 * HOUR), said('Cloud session: ' + S + 'new', HOUR)] } }, ['1'],
+  (s, o) => count(o, /#1 MAY NEED YOU: no commits or comments for 60 min.*session_new/g) === 1 && count(o, /MAY NEED YOU/g) === 1 && s.issues[1].done, { quiet: 50 * 60e3 });
+scenario('a recent commit counts as activity', { 1: { labels: ['status:cloud'], building: 8, updatedAt: new Date(Date.now() - HOUR).toISOString() } }, ['1'], (s, o) => !/MAY NEED YOU/.test(o) && s.issues[1].done, { quiet: 50 * 60e3, commit: { ago: 60e3, text: 'x' } });
+scenario('finds the session link in a commit too', { 1: { labels: ['status:cloud'], building: 8, updatedAt: new Date(Date.now() - 2 * HOUR).toISOString(), comments: [said('Cloud session: ' + S + 'old', 2 * HOUR)] } }, ['1'], (s, o) => /MAY NEED YOU.*session_commit/.test(o), { quiet: 50 * 60e3, commit: { ago: HOUR, text: 'x\n\nClaude-Session: ' + S + 'commit' } });
+scenario("never links the session from before a change", { 1: { labels: ['status:review'], comments: [said('Cloud session: ' + S + 'old', HOUR)] } }, ['1'], (s, o) => /MAY NEED YOU.*not posted/.test(o) && !/session_old/.test(o), { quiet: 1, human: { 1: { looks: 0, when: 'review', say: change(1, 'fix') } } });
+scenario('sends a PR under review back to a new cloud session, word for word', { 1: { labels: ['status:review'] } }, ['1'], (s) => seq(s) === 'change 1: fix "a" & %b%\n| c | /autoship-land 1', H({ when: 'review', say: change(1, 'fix "a" & %b%\n| c') }));
+scenario('sends back an issue whose merge was blocked, then lands it again', { 1: { landBlocks: true } }, ['1'], (s) => seq(s) === 'cloud 1 | /autoship-land 1 | change 1: fix | /autoship-land 1', H({ when: 'blocked', say: change(1, 'fix') }));
+scenario("takes a change for an issue that isn't in the run", { 1: { result: 'review' }, 7: { labels: ['status:blocked'] } }, ['1'], (s) => s.log.includes('change 7: fix') && s.issues[7].done, H({ when: 'review', say: change(7, 'fix') + '\napprove 1' }));
+scenario('holds a change until the current build ends, and merges nothing before it', { 1: {} }, ['1'], (s, o) => seq(s) === 'cloud 1 | change 1: a\n\nb | /autoship-land 1' && /still building/.test(o), H({ when: 'cloud', say: change(1, 'a') + '\n' + change(1, 'b') }));
+scenario('sends a change even while new builds are paused', { 1: { labels: ['status:review'] } }, ['1'], (s) => seq(s) === 'change 1: fix | /autoship-land 1', H({ when: 'review', say: 'max 0\n' + change(1, 'fix') }));
+scenario('says so when the issue has already merged', { 1: { result: 'review' }, 2: { done: true } }, ['1'], (s, o) => !seq(s).includes('change') && /#2 NEEDS YOU: the change was not sent, because this is already closed/.test(o), H({ when: 'review', say: change(2, 'fix') + '\napprove 1' }));
+scenario('puts the label back if a change cannot be sent', { 1: { labels: ['status:review'] }, 2: { labels: ['status:review'] } }, ['1', '2'], (s, o) => /change was not sent/.test(o) && s.issues[1].done, { cloudFails: true, human: { 1: { looks: 0, when: 'review', say: change(1, 'fix') }, 2: { looks: -20, when: 'review', say: 'approve 1\napprove 2' } } });
+scenario("never merges a built PR whose change couldn't be sent", { 1: { labels: ['status:cloud'], building: 12 }, 2: { labels: ['status:review'] } }, ['1', '2'], (s, o) => !seq(s).includes('land') && s.issues[1].labels.join() === 'status:blocked' && /change was not sent/.test(o),
+  { cloudFails: true, human: { 1: { looks: 0, when: 'cloud', say: change(1, 'fix') }, 2: { looks: -30, when: 'review', say: 'approve 2' }, }, quit: 1 });
 scenario('adds an issue to a run', { 1: { result: 'review' }, 5: {} }, ['1'], (s) => s.log.includes('cloud 5') && s.log.includes('/autoship-land 5') && s.issues[1].done, { human: { 1: { looks: 0, when: 'review', say: 'add 5\napprove 1' } } });
 const raise = (n) => ({ human: { 1: { looks: 0, when: 'review', say: 'max ' + n + '\nadd 2\nadd 3\nadd 4\napprove 1' } } });
 scenario('raises --max during a run', { 1: { result: 'review' }, 2: {}, 3: {}, 4: {} }, ['1', '--max', '1'], (s) => s.most === 3 && s.issues[4].done, raise(3));
@@ -164,7 +190,13 @@ scenario('rejects bad arguments', { 1: {} }, ['1', '--nope'], (s, o, code) => co
   check('--next waits for what needs the human', /^\* .*#1 NEEDS YOU: ready for your review/m.test(r.stdout) && !/ended/.test(r.stdout), r.stdout + r.stderr);
   r = call('2');
   check('a second run is refused', r.status === 1 && /already active/.test(r.stderr), r.stdout + r.stderr);
-  call('--approve', '1');
+  const send = (t) => spawnSync(process.execPath, [js, '--change', '1'], { encoding: 'utf8', env, timeout: 30000, input: t });
+  r = send('  ');
+  check('--change needs a request', r.status === 1 && /Say what to change/.test(r.stderr), r.stdout + r.stderr);
+  r = send('two\nlines');
+  check('--change is passed on', r.status === 0 && /Passed on/.test(r.stdout), r.stdout + r.stderr);
+  for (let i = 0; i < 200 && !fs.readFileSync(f, 'utf8').includes('change 1: two'); i++) await sleep(20);
+  check('--change reaches the cloud session', JSON.parse(fs.readFileSync(f, 'utf8')).log.includes('change 1: two\nlines'), fs.readFileSync(f, 'utf8'));
   r = call('--next');
   check('--next then reports the merge, without repeating', /^\* .*#1 done/m.test(r.stdout) && !/ready for your review/.test(r.stdout), r.stdout + r.stderr);
   await ended;

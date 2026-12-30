@@ -49,3 +49,17 @@ def test_market_cap_equal_to_the_upper_buy_price_fails():
 @pytest.mark.parametrize("missing", ["market_cap", "cash", "fcf"])
 def test_missing_data_fails(fake_market, missing):
     assert screen(fake_market, **{missing: None}) == 0
+
+
+# At 15% growth each projected year is worth 100 today and the terminal value
+# 1000, so five years give 500 + 1000.
+def test_growth_at_the_discount_rate_follows_the_horizon(monkeypatch):
+    monkeypatch.setattr(dc, "YEARS", 5)
+    assert dc.growth_15percent(100, 10) == pytest.approx(1500)
+
+
+# As the 10% case above with five years: r^5 = (22/23)^5 = 0.8007081, so the
+# total is 2200 - 1200 * 0.8007081 = 1239.1503.
+def test_growth_below_the_discount_rate_follows_the_horizon(monkeypatch):
+    monkeypatch.setattr(dc, "YEARS", 5)
+    assert dc.growth_10percent(100, 10) == pytest.approx(1239.1503, abs=1e-3)

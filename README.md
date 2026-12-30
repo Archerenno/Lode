@@ -23,10 +23,11 @@ A small Python project for screening stocks with a few value-investing models. T
 - `tests/` - offline test suite, run with `python -m pytest`
 - `benjamin_graham.py` - Benjamin Graham style valuation check
 - `discounted_cashflow.py` - free cash flow based valuation
-- `dividend_discount.py` - dividend discount model
+- `dividend_discount.py` - dividend discount model, using dividends from the last five complete calendar years (by ex-dividend date, not company fiscal year; the current year is left out, so the window moves every 1 January)
 - `peter_lynch.py` - Peter Lynch style valuation check
 - `investing_PH.py` - InvestingPH model
 - `investing_w_tom.py` - Investing with Tom model
+- `inputs.py` - shared checks that a value from `yfinance` is a finite number, or a finite number above zero
 - `nz_stocks_*.csv` - generated output files
 - `us_company_tickers.json` - ticker reference data
 
@@ -100,6 +101,12 @@ The file contains:
 - Company name
 - Combined value score
 
+Three of the models rely on the P/E ratio: Peter Lynch, InvestingPH and Investing with Tom. A stock scores `0` on all three if its trailing earnings per share or its P/E is missing, zero or negative. The CSV does not show whether a `0` means "too expensive" or "no usable earnings".
+
+A stock with no dividend yield counts as yielding 0% in the Peter Lynch model, so it can still pass on growth alone. If the growth estimate isn't a usable number, the stock fails that model.
+
+The Peter Lynch model used to multiply Yahoo's dividend yield by 100, and no longer does. Dividend payers therefore score lower on that model than in result files made before this change, so don't compare scores across it.
+
 ## Branching and contributing
 
 - `main` is the default, stable branch. Please don't open feature or fix pull requests against it.
@@ -116,6 +123,7 @@ To contribute a change:
 - The valuation rules are simplified scoring checks for my own personal use and entertainment, these are not professional
 indicators and should not be interpreted as financial advice
 - Some `yfinance` fields may be missing for certain tickers, so a stock may return a score of `0` if required data is unavailable.
+- The dividend discount model scores `0` when it does not apply: no dividends, one of the last five complete calendar years without one, or a failed dividend fetch. Most failed fetches print a message, but some look the same as a stock with no dividends, and the CSV does not show the difference.
 - The project is currently focused on NZX symbols, which are appended with `.NZ` in `master.py`. However, it can be 
 targeted towards the US market with some minor adjustments
 - The codebase is not perfect and is still in progress as of June 2026
