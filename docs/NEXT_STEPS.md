@@ -13,7 +13,7 @@ Setup is complete:
 ## Start here next session
 
 1. Done: #1, the test harness and the single `MARGIN_OF_SAFETY = 0.30` setting. Every later fix relies on it for regression tests.
-2. Then the bugs, **#3, #5 and #6** (#2, the dividend crash, and #4, dividends carrying over between stocks, are done). #5 and #6 are maths bugs that distort current scan results (CAPM sign reversed, Graham units), so **don't trust scan output until they're merged**.
+2. Then the bugs, **#2–#6**. #2 (the dividend crash), #3 (Lynch P/E guard), #4 (dividends carrying over between stocks) and #6 (Graham units) are done. #5 (CAPM sign reversed) still distorts scan results, so **don't trust scan output until it's merged**.
 3. Then continue in issue order, checking each issue's "Depends on" line first.
 
 ## Open decisions (made inside the relevant issue when it's reached)

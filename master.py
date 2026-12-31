@@ -128,6 +128,7 @@ def evaluate_market():
     treasury_10yr = float(input("Enter the 10yr Treasury Yield of the country you are searching in (Percentage Form): "))
     AAA_bond_yield = float(input("Enter the AAA Bond Yield of the country you are searching in (Percentage Form): "))
     treasury_10yr = treasury_10yr / 100
+    AAA_bond_yield = AAA_bond_yield / 100
     i = 0
 
     symbols = [s + ".NZ" for s in NZX_TICKERS]

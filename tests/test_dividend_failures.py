@@ -100,4 +100,4 @@ def test_analysis_still_scores_the_other_screens(fake_market, case):
     elif case == "no-dividends":
         stock.dividends = {}
 
-    assert master.run_analysis_one_stock(stock, 0.10, 4.4) == ["X.NZ", "Cheap Co", 5]
+    assert master.run_analysis_one_stock(stock, 0.10, 0.044) == ["X.NZ", "Cheap Co", 5]

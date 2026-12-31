@@ -71,5 +71,5 @@ INFO = {"shortName": "Loss Co", "currentPrice": 5, "trailingEps": 2,
 def test_full_analysis_with_unusable_earnings(fake_market, changes, score):
     master = importlib.import_module("master")
     stock = fake_market("X.NZ", info=dict(INFO, **changes), **STOCK)
-    assert master.run_analysis_one_stock(stock, 0.10, 4.4) == [
+    assert master.run_analysis_one_stock(stock, 0.10, 0.044) == [
         "X.NZ", "Loss Co", score]
