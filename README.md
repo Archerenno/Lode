@@ -79,7 +79,7 @@ The script will write progress updates to the terminal and save results in batch
 
 In code, every rate is a decimal fraction: `0.059` means 5.9%. This covers the treasury yield, the AAA bond yield, growth, cost of equity and the margin of safety. A formula that needs a percentage converts it itself. The prompts in the full scan ask for percentages (type `5.9`) and convert them straight away.
 
-One exception is not settled yet: the Peter Lynch check multiplies the dividend yield from yfinance by 100, as if it were a fraction, but yfinance 1.9.0 already returns a percentage. Issue #3 covers this.
+One exception: the dividend yield in the Peter Lynch check stays a percentage (`2.5` means 2.5%), because that is how yfinance gives it.
 
 ### Change the margin of safety
 
