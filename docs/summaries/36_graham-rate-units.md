@@ -89,3 +89,12 @@ Set up the environment as in `docs/TESTING_AND_EVALUATION.md`, then run each com
 **Ready to merge?** Yes. The formula matches the issue's worked example, and review approved it after dev was merged in and two test files were updated to the new unit.
 
 **Suggested further changes?** None on this branch. Do #44 soon after, ideally before relying on scan results, and include NaN earnings in it.
+
+## Cloud handoff
+Issue: #6
+PR: #36
+Branch: feat/issue-6-graham-rate-units
+Base: dev
+Plan: plan/issue-6-graham-rate-units.md
+Reviewed: a84e24c91d7cf37c084b7c625cf4cc8cb3032901
+Needs Verify: none
